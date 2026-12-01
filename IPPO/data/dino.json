@@ -25,7 +25,8 @@
         "attack": "rapter_gif/dn_raptor_attack.gif",
         "guard": "rapter_gif/dn_raptor_guard.gif",
         "fainted": "rapter_gif/dn_raptor_fainted.gif",
-        "levelup": "rapter_gif/dn_raptor_levelup.gif"
+        "levelup": "rapter_gif/dn_raptor_levelup.gif",
+        "friend": "rapter_gif/dn_raptor_friend.gif"
     },
     "base_hp": 20,
     "passive_name": "仲間を呼ぶ",

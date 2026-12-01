@@ -7041,16 +7041,12 @@ elif st.session_state.page in [
         # 直前の出来事（サイコロの結果・レベルアップGIFなど）
         dino_messages = st.session_state.pop("dino_messages", [])
         levelup_species = st.session_state.pop("dino_levelup_gif", None)
-        passive_gif_species = st.session_state.pop("dino_passive_gif", None)
-        if dino_messages or levelup_species or passive_gif_species:
+        passive_gif_species = st.session_state.pop("dino_passive_gif", None)   # 「仲間を呼ぶ」GIFは、下のレース画面（ステージ）で動かす
+        if dino_messages or levelup_species:
             with st.container(border=True):
                 if levelup_species:
                     gif_tag = dino_gif_html(levelup_species, "levelup", size_px=150,
                                             fallback=DINO_SPECIES.get(levelup_species, {}).get("emoji", "🦖"))
-                    if "<img" in gif_tag:
-                        st.markdown(f'<div style="text-align:center;">{gif_tag}</div>', unsafe_allow_html=True)
-                if passive_gif_species:
-                    gif_tag = dino_gif_html(passive_gif_species, "friend", size_px=150, fallback="🦖")
                     if "<img" in gif_tag:
                         st.markdown(f'<div style="text-align:center;">{gif_tag}</div>', unsafe_allow_html=True)
                 for message_text in dino_messages:
@@ -7132,6 +7128,10 @@ elif st.session_state.page in [
                 partner_level = dino_level(partner)
                 just_rolled = st.session_state.pop("dino_just_rolled", False)
                 stage_motion = "run" if just_rolled else "idle"
+                # 「仲間を呼ぶ」が発動したターンは、レース画面の恐竜が dn_○○_friend.gif になる（ファイルがなければ今まで通り run）
+                if (passive_gif_species and passive_gif_species == partner["species"]
+                        and find_dino_gif_path(passive_gif_species, "friend")):
+                    stage_motion = "friend"
                 st.markdown(f"#### {partner_species['emoji']} {dino_display_name(partner)}（Lv.{partner_level}）と一緒に走ろう！")
                 st.markdown(render_dino_stage_scene(course_key, partner["species"], stage_motion, race["pos"], goal, flip=True),
                             unsafe_allow_html=True)

@@ -1123,6 +1123,9 @@ DINO_GIF_NAMES = {
     "velociraptor": ["raptor", "rapter"],   # ヴェロキラプトル：dn_raptor_XXX.gif
 }
 DINO_GIF_MOTION_ALIASES = {"fainted": "faint"}   # 古い呼び方 → 今の呼び方
+# モーションごとの大きさの微調整（自動で idle にそろえたあと、さらに掛け算します。1.0＝そのまま、1.2＝2割大きく）
+# 例：DINO_GIF_MOTION_SCALE = {"attack": 1.2, "friend": 0.9}
+DINO_GIF_MOTION_SCALE = {}
 DINO_COURSE_BACKGROUNDS = {
     "intermediate": "background/rq_bg_desert.png",
 }
@@ -1150,6 +1153,20 @@ def index_dino_gif_files() -> dict:
             rel = os.path.relpath(os.path.join(root, fname), DINO_GIF_DIR).replace(os.sep, "/")
             found.setdefault(fname.lower(), rel)
     return found
+
+
+@st.cache_data
+def dino_asset_size(rel_path: str) -> tuple:
+    """画像ファイルの絵のサイズ（横, 縦）を返す。調べられなければ (0, 0)。"""
+    if not rel_path:
+        return (0, 0)
+    path = os.path.join(DINO_GIF_DIR, *rel_path.replace("\\", "/").split("/"))
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            return im.size
+    except Exception:
+        return (0, 0)
 
 
 def dino_gif_names(species_key: str) -> list:
@@ -1191,9 +1208,11 @@ def dino_gif_html(species_key: str, motion: str = "idle", size_px: int = 120,
         if fallback_motion not in candidates:
             candidates.append(fallback_motion)
     rel_path = ""
+    used_motion = motion
     for m in candidates:
         rel_path = find_dino_gif_path(species_key, m) or gifs.get(m, "") or (gifs.get("fainted", "") if m == "faint" else "")
         if rel_path:
+            used_motion = m
             break
     if not rel_path and gifs:
         rel_path = next(iter(gifs.values()))
@@ -1202,6 +1221,12 @@ def dino_gif_html(species_key: str, motion: str = "idle", size_px: int = 120,
         return fallback or info.get("emoji", "🦖")
     ext = os.path.splitext(rel_path)[1].lower().lstrip(".") or "gif"
     flip_css = " transform: scaleX(-1);" if flip else ""
+    # モーションごとにGIFの絵のサイズ（キャンバス）が違っても、恐竜が idle と同じ大きさに見えるように、幅を絵のサイズの比率でそろえる
+    idle_rel = find_dino_gif_path(species_key, "idle") or gifs.get("idle", "")
+    motion_w, idle_w = dino_asset_size(rel_path)[0], dino_asset_size(idle_rel)[0]
+    if motion_w and idle_w and rel_path != idle_rel:
+        size_px = size_px * motion_w / idle_w
+    size_px = int(round(size_px * DINO_GIF_MOTION_SCALE.get(used_motion, 1.0)))
     if responsive:
         return (f'<img src="data:image/{ext};base64,{b64}" '
                 f'style="max-width:78%; max-height:28px; object-fit:contain; image-rendering:pixelated;{flip_css}">')

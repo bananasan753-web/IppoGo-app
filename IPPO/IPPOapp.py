@@ -1209,6 +1209,24 @@ def dino_gif_html(species_key: str, motion: str = "idle", size_px: int = 120,
             f'style="image-rendering:pixelated;{flip_css}">')
 
 
+DINO_STAGE_BOTTOM_PX = 50        # 恐竜を背景の下から何pxの高さに置くか（大きくするほど上＝真ん中寄り。以前は12）
+DINO_STAGE_MARGIN_RATIO = 0.15   # 恐竜が動く範囲の左右の余白（0.15＝左右15%ずつ空ける。0.5にすると真ん中に固定）
+
+
+def show_dino_event_box(messages, levelup_species=None):
+    """直前の出来事（サイコロの結果・レベルアップGIFなど）を枠の中に表示する。"""
+    if not (messages or levelup_species):
+        return
+    with st.container(border=True):
+        if levelup_species:
+            gif_tag = dino_gif_html(levelup_species, "levelup", size_px=150,
+                                    fallback=DINO_SPECIES.get(levelup_species, {}).get("emoji", "🦖"))
+            if "<img" in gif_tag:
+                st.markdown(f'<div style="text-align:center;">{gif_tag}</div>', unsafe_allow_html=True)
+        for message_text in messages:
+            st.write(message_text)
+
+
 def render_dino_stage_scene(course_key: str, species_key: str, motion: str,
                             pos: int, goal: int, flip: bool = True, size_px: int = 170) -> str:
     """すごろく画面の上部に、コース背景＋その上を移動する恐竜GIFを描画する。"""
@@ -1220,6 +1238,7 @@ def render_dino_stage_scene(course_key: str, species_key: str, motion: str,
     else:
         bg_css = "background:linear-gradient(180deg, #bfe9ff 0%, #eaf9ff 62%, #a8dc88 63%, #6fbf4a 100%);"
     ratio = min(1.0, max(0.0, pos / max(1, goal)))
+    ratio = DINO_STAGE_MARGIN_RATIO + ratio * (1 - 2 * DINO_STAGE_MARGIN_RATIO)   # 左右に余白をつけて、真ん中寄りを動く
     scene_height = size_px + 100
     emoji = DINO_SPECIES.get(species_key, {}).get("emoji", "🦖")
     dino_tag = dino_gif_html(species_key, motion, size_px=size_px, flip=flip, fallback=emoji)
@@ -1228,7 +1247,7 @@ def render_dino_stage_scene(course_key: str, species_key: str, motion: str,
     return (
         f'<div style="position:relative; width:100%; height:{scene_height}px; border-radius:16px; overflow:hidden; '
         f'margin-bottom:10px; border:2px solid #d0d7de; {bg_css}">'
-        f'<div style="position:absolute; bottom:12px; left:calc((100% - {size_px + 20}px) * {ratio:.3f} + 8px); transition:left 0.4s ease;">'
+        f'<div style="position:absolute; bottom:{DINO_STAGE_BOTTOM_PX}px; left:calc((100% - {size_px + 20}px) * {ratio:.3f} + 8px); transition:left 0.4s ease;">'
         f'{dino_tag}</div></div>'
     )
 
@@ -7042,17 +7061,13 @@ elif st.session_state.page in [
         dino_messages = st.session_state.pop("dino_messages", [])
         levelup_species = st.session_state.pop("dino_levelup_gif", None)
         passive_gif_species = st.session_state.pop("dino_passive_gif", None)   # 「仲間を呼ぶ」GIFは、下のレース画面（ステージ）で動かす
-        if dino_messages or levelup_species:
-            with st.container(border=True):
-                if levelup_species:
-                    gif_tag = dino_gif_html(levelup_species, "levelup", size_px=150,
-                                            fallback=DINO_SPECIES.get(levelup_species, {}).get("emoji", "🦖"))
-                    if "<img" in gif_tag:
-                        st.markdown(f'<div style="text-align:center;">{gif_tag}</div>', unsafe_allow_html=True)
-                for message_text in dino_messages:
-                    st.write(message_text)
+        # レースの画面では、背景（ステージ）のすぐ下に表示する。ほかのタブでは、タブの下に表示する
+        dino_event_pending = (dino_messages, levelup_species) if (dino_messages or levelup_species) else None
 
         _dino_main_tab = stage_tab_selector(["🏁 レース", "🦖 恐竜たち", "🌱 育成", "🍖 恐竜ショップ", "🎰 恐竜ガチャ"], "dino_active_tab")
+        if _dino_main_tab != "🏁 レース" and dino_event_pending:
+            show_dino_event_box(*dino_event_pending)
+            dino_event_pending = None
 
         # ---------------- レース ----------------
         if _dino_main_tab == "🏁 レース":
@@ -7119,8 +7134,14 @@ elif st.session_state.page in [
             course = DINO_COURSES[course_key]
             if not course["ready"]:
                 st.info(f"🚧 {course['tier']} {course['name']} は現在準備中です！お楽しみに！")
+                if dino_event_pending:
+                    show_dino_event_box(*dino_event_pending)
+                    dino_event_pending = None
             elif partner is None:
                 st.warning("🤝 まずは『恐竜たち』タブで、一緒に走るパートナーを選んでね！")
+                if dino_event_pending:
+                    show_dino_event_box(*dino_event_pending)
+                    dino_event_pending = None
             else:
                 race = get_dino_race(course_key)
                 goal = dino_course_goal(course_key)
@@ -7135,6 +7156,9 @@ elif st.session_state.page in [
                 st.markdown(f"#### {partner_species['emoji']} {dino_display_name(partner)}（Lv.{partner_level}）と一緒に走ろう！")
                 st.markdown(render_dino_stage_scene(course_key, partner["species"], stage_motion, race["pos"], goal, flip=True),
                             unsafe_allow_html=True)
+                if dino_event_pending:   # ログ（サイコロの結果など）は、背景の下に表示
+                    show_dino_event_box(*dino_event_pending)
+                    dino_event_pending = None
                 st.write(f"📍 現在地：**{race['pos'] * 100}m / {goal * 100}m**（{race['pos']}/{goal}マス）　🏁 完走 {race['laps']}回")
                 st.progress(min(race["pos"] / goal, 1.0))
                 board_token = partner_species["emoji"]   # すごろくのマスの中はただの絵文字

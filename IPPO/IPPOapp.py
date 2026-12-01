@@ -1811,6 +1811,9 @@ def roll_dino_dice(course_key: str, special_dice_value=None):
         add_dino_message(move_note)
     if passive and passive["type"] == "pickup" and random.random() < chance:   # 🎒 拾う系
         dino_passive_pickup(passive, who, species_info)
+        # ヴェロキラプトルの「仲間を呼ぶ」が発動したら、仲間GIFをイベント欄に表示
+        if species_key == "velociraptor" and passive.get("item") == "ippo_points":
+            st.session_state["dino_passive_gif"] = "velociraptor"
 
     gained = advance_dino(course_key, steps, partner)
     st.session_state.dino_just_rolled = True
@@ -7038,11 +7041,16 @@ elif st.session_state.page in [
         # 直前の出来事（サイコロの結果・レベルアップGIFなど）
         dino_messages = st.session_state.pop("dino_messages", [])
         levelup_species = st.session_state.pop("dino_levelup_gif", None)
-        if dino_messages or levelup_species:
+        passive_gif_species = st.session_state.pop("dino_passive_gif", None)
+        if dino_messages or levelup_species or passive_gif_species:
             with st.container(border=True):
                 if levelup_species:
                     gif_tag = dino_gif_html(levelup_species, "levelup", size_px=150,
                                             fallback=DINO_SPECIES.get(levelup_species, {}).get("emoji", "🦖"))
+                    if "<img" in gif_tag:
+                        st.markdown(f'<div style="text-align:center;">{gif_tag}</div>', unsafe_allow_html=True)
+                if passive_gif_species:
+                    gif_tag = dino_gif_html(passive_gif_species, "friend", size_px=150, fallback="🦖")
                     if "<img" in gif_tag:
                         st.markdown(f'<div style="text-align:center;">{gif_tag}</div>', unsafe_allow_html=True)
                 for message_text in dino_messages:

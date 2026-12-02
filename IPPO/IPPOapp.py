@@ -1458,6 +1458,9 @@ DINO_MAX_LEVEL = 100
 DINO_BATTLE_WIN_EXP = 6
 DINO_BATTLE_LOSE_EXP = 2
 DINO_SPECIAL_USES = 2
+# ぼうぎょカウンターの連続成功ボーナス：連続2回目は通常こうげきと同じ(1〜5)、3回目以降はかなり低い(1〜2・攻撃力ボーナスなし)
+DINO_GUARD_COUNTER_STREAK2 = (1, 5)
+DINO_GUARD_COUNTER_STREAK3 = (1, 2)
 DINO_BATTLE_PRACTICE_EXP = 0  # 模型との練習では経験値・報酬なし
 
 DINO_BERRIES = {
@@ -2469,9 +2472,19 @@ def resolve_dino_battle_turn(partner: dict, action: str):
             log.append(f"⚔️ {pname}のこうげき！ {damage}ダメージ！")
     elif action == "defend":
         if enemy_action == "attack":
-            damage = random.randint(4, 8) + bonus_p
+            # 連続でカウンターに成功するほどダメージが下がる（1回目は大きく、2回目は通常こうげき並み、3回目以降はかなり低い）
+            guard_streak = int(battle.get("guard_streak", 0)) + 1
+            battle["guard_streak"] = guard_streak
+            if guard_streak == 1:
+                damage = random.randint(4, 8) + bonus_p
+                log.append(f"🛡️ {pname}は攻撃を受け止めてカウンター！ {damage}ダメージ！")
+            elif guard_streak == 2:
+                damage = random.randint(*DINO_GUARD_COUNTER_STREAK2) + bonus_p
+                log.append(f"🛡️ {pname}は2回連続でカウンター！ でも相手も慣れてきた… {damage}ダメージ！")
+            else:
+                damage = random.randint(*DINO_GUARD_COUNTER_STREAK3)
+                log.append(f"🛡️ {pname}は{guard_streak}回連続でカウンター！ 相手に見切られて、力が入らない… {damage}ダメージ！")
             to_enemy += damage
-            log.append(f"🛡️ {pname}は攻撃を受け止めてカウンター！ {damage}ダメージ！")
         elif enemy_action == "defend":
             log.append("🛡️ おたがい守りを固めて、にらみ合い…")
         else:
@@ -2484,6 +2497,10 @@ def resolve_dino_battle_turn(partner: dict, action: str):
         heal = effect["heal"]
         stun, counter, counter_mult = effect["stun"], effect["counter"], effect["counter_mult"]
         log.extend(effect["texts"])
+
+    # カウンター連続成功が途切れたらリセット（ぼうぎょ以外を選んだ／ぼうぎょしても相手がこうげきでなかった）
+    if not (action == "defend" and enemy_action == "attack"):
+        battle["guard_streak"] = 0
 
     # --- 相手の行動 ---
     # 自分の固有技の反動とは分けて、相手の攻撃だけを回避判定する。
@@ -7647,7 +7664,7 @@ elif st.session_state.page in [
                                     st.rerun()
                         with st.expander("📖 戦い方のルール"):
                             st.write("⚔️ **こうげき**：1〜5のダメージ。ただし相手がぼうぎょだと反撃される！")
-                            st.write("🛡️ **ぼうぎょ**：相手がこうげきなら攻撃を止めて大きな反撃！ でも相手が固有技・強打のときは防げない。")
+                            st.write("🛡️ **ぼうぎょ**：相手がこうげきなら攻撃を止めて大きな反撃！ でも連続で成功すると相手が慣れてきて、2回目は通常こうげき並み、3回目以降はかなり弱くなるよ。相手が固有技・強打のときは防げない。")
                             st.write(f"🌟 **固有技**：恐竜ごとの特別な技。ぼうぎょされても止められない。1回の力試しで{DINO_SPECIAL_USES}回まで。")
                             st.write("🏃 **にげる**：いつでも安全に逃げられる。")
 

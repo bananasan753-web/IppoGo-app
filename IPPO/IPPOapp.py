@@ -229,10 +229,8 @@ FISHING_RODS = {
              "desc": "釣りで出会える魚の中から、好きな1匹を必ず釣れる特別な竿。1回使いきり。"},
 }
 
-FISHING_STAMINA = {1: 4, 2: 6, 3: 8, 4: 10, 5: 12}   # 魚の元気（☆ごと）。0になると釣り上げ成功
-FISHING_TENSION_MAX = 3                               # 糸のぴんぴん度がここまでたまると、ひと休み
-# 失敗（糸がぴんぴんになりすぎて、魚に逃げられる）しても大丈夫。がんばったごほうびのコインと、はげましの言葉がもらえます。
-# ・うまくいくと、糸のぴんぴん度は1つ下がります。 ・金の釣り竿は必ず釣れるので、失敗しません。 ・失敗しても竿は減りません。
+# 失敗（糸が切れる／遠くへ逃げられる）しても大丈夫。がんばったごほうびのコインと、はげましの言葉がもらえます。
+# ・金の釣り竿は糸が切れず、逃げられもしないので、必ず釣れます。 ・失敗しても竿は減りません。
 FISHING_FAIL_COINS = {1: 1, 2: 1, 3: 2, 4: 2, 5: 3}   # 失敗したときにもらえるおさかなコイン（☆ごと）
 FISHING_FAIL_MESSAGES = [
     "挑戦したことが、もうすごいよ！ 🌟",
@@ -245,7 +243,6 @@ FISHING_FAIL_MESSAGES = [
 ]
 # 🧸 練習モード：おさかなコイン・図鑑・竿の消費は一切なし。どの竿でも試せます。
 FISHING_PRACTICE_LEVELS = {"やさしめ": 1, "ふつう": 3, "つよい": 5}   # 練習相手の☆（元気の量が変わる）
-FISHING_COMBO_BONUS_AT = 3                            # 何回連続でうまくいくと、おまけで強く引き寄せられるか
 FISHING_COST_POINTS = 3                               # 釣り1回に必要なIPPOポイント（練習は0）
 FISHING_FAIL_COINS = {1: 1, 2: 2, 3: 2, 4: 3, 5: 3}   # 逃げられてしまったときの「挑戦ごほうび」おさかなコイン（☆ごと）
 FISHING_FAIL_CONSUMES_ROD = False                     # True にすると、失敗したときも銅・銀・金の竿が1本減る
@@ -253,18 +250,154 @@ AQUA_GROWTH_COIN_PER_STEP = 3                         # 魚が0.1cm大きくな�
 AQUA_IPPO_FEED_COST = 1                               # IPPO餌1回に必要なIPPOポイント
 AQUA_IPPO_FEED_RANGE = (1, 3)                         # IPPO餌で増える成長ポイント（この範囲でランダム）
 
-# 魚のようすと、うまくいく操作。（ようすは毎回画面に出るので、迷ったらヒントを見ればOK）
-FISHING_MOODS = {
-    "thrash": {"text": "🌊 魚がバシャバシャ暴れている！", "answer": "loosen"},
-    "pull": {"text": "💨 魚がぐいぐい引っ張っている！", "answer": "hold"},
-    "tired": {"text": "😮‍💨 魚がちょっと疲れてきた…！", "answer": "reel"},
+# =====================================================
+# 🎣 釣りの駆け引き：「魚の気配を読む」→「距離 × 糸のテンション」の綱引き
+# =====================================================
+# ① 気配＆誘い出し：水面のようすから魚の大きさ・性格を推理して、誘い方（待つ／ちょんちょん／まきエサ）を選ぶ
+# ② 綱引き：魚との距離(m)と糸のテンション(%)を同時に管理する。
+#    ・距離が 0m になれば釣り上げ成功 ／ テンションが 100% を超えると糸切れ ／ 距離が15m以上に離れると逃げられる
+#    ・魚の「次の気配（予兆）」を見て、どう動くか自分で考える。正解は1つじゃないよ！
+FISHING_START_DISTANCE = {1: 6, 2: 7, 3: 8, 4: 9, 5: 10}   # 魚との最初の距離（m）（☆ごと）
+FISHING_ESCAPE_DISTANCE = 15        # この距離まで離されると逃げられる（m）
+FISHING_TENSION_LIMIT = 100         # これを超えると糸が切れる（%）
+FISHING_HOOK_OFF_ENABLED = False    # True にすると「ゆるめすぎてテンション0%」で針が外れる（やさしさ重視なので通常はFalse）
+FISHING_CHUM_COST_COINS = 2         # まきエサ1回に使うおさかなコイン
+FISHING_LURE_MATCH_BONUS = 2        # 魚の性格に合う誘い方をしたとき、最初の距離が縮む量（m）
+FISHING_LURE_MISS_DISTANCE = 1      # 合わなかったとき、最初の距離が増える量（m）
+FISHING_LURE_MISS_TENSION = 10      # 合わなかったとき、最初のテンション（%）
+FISHING_RESET_USES = 1              # 「アワセ直し」を使える回数（1回の釣りにつき）
+
+# 魚の性格（fish.json に "temper": "shy" か "lively" を書けば魚ごとに指定できます。書かなければ☆から自動で決まります）
+FISHING_TEMPERS = {
+    "shy": {"name": "警戒心が強い", "best_lure": "wait"},
+    "lively": {"name": "活発", "best_lure": "jig"},
 }
+FISHING_SHY_RATE = {1: 0.25, 2: 0.3, 3: 0.4, 4: 0.6, 5: 0.7}   # ☆ごとの「警戒心が強い」魚の割合
+
+# 水面の気配（ヒント）。魚の大きさ（☆）と性格を、ちょっとだけ匂わせるよ
+FISHING_SIZE_SIGNS = {
+    "small": ["🫧 小さな泡がぷくぷく浮かんできた", "🐟 小さな影がちらっと見えた"],
+    "mid": ["✨ 水面がキラッと光った！", "🌀 ゆらゆらと波紋が広がっていく"],
+    "big": ["🌑 大きな影がゆっくり横切った…！", "💫 水面がぐわっと盛り上がった…！"],
+}
+FISHING_TEMPER_SIGNS = {
+    "shy": ["🌿 あたりがとても静か…警戒していそう", "🤫 水の中が、しーんとしている"],
+    "lively": ["🌊 水面がぱしゃぱしゃ…元気いっぱいみたい", "💦 小さな水しぶきがぴょんぴょん上がっている"],
+}
+
+# 誘い方
+FISHING_LURES = {
+    "wait": {"label": "🪱 じっと待つ", "desc": "警戒心の強い魚向け"},
+    "jig": {"label": "🎣 ちょんちょん動かす", "desc": "活発な魚向け"},
+    "chum": {"label": f"🍙 まきエサをまく（🪙{FISHING_CHUM_COST_COINS}）", "desc": "大きな魚が寄ってきやすい（1回だけ）"},
+}
+
+# 魚の「次ターンの気配（予兆）」。dist=距離の変化(m) / tension=テンションの変化(%)
+FISHING_INTENTS = {
+    "dash": {"text": "💨 尾びれを大きく振った！（一気に距離を離そうとしている気配）", "dist": 2, "tension": 10},
+    "rock": {"text": "🌀 岩かげに潜ろうとしている！（糸がぐーっと張りそうな気配）", "dist": 0, "tension": 25},
+    "tired": {"text": "😮\u200d💨 呼吸が荒い…！（チャンス！ 一気に距離を詰められそう）", "dist": 0, "tension": 0},
+    "calm": {"text": "🐟 ゆったり泳いでいる…（落ち着いた気配）", "dist": 0, "tension": 0},
+}
+# ☆ごとの予兆の出やすさ（☆が高いほど、暴れる予兆が増える）
+FISHING_INTENT_WEIGHTS = {
+    1: {"calm": 40, "dash": 20, "rock": 15, "tired": 25},
+    2: {"calm": 35, "dash": 22, "rock": 18, "tired": 25},
+    3: {"calm": 28, "dash": 26, "rock": 24, "tired": 22},
+    4: {"calm": 20, "dash": 30, "rock": 30, "tired": 20},
+    5: {"calm": 15, "dash": 33, "rock": 33, "tired": 19},
+}
+
+# プレイヤーの行動（トレードオフ）。dist=距離の変化(m) / tension=テンションの変化(%)
+# ※ 竿が強いほど「全力で巻く」が強くなります（銀・金は距離をさらに縮め、張りも少なめ）
 FISHING_MOVES = {
-    "reel": "🎣 巻く",
-    "loosen": "🤏 ゆるめる",
-    "hold": "💪 こらえる",
-    "steady": "🧵 糸を整える",
+    "reel_hard": {"label": "🎣 全力で巻く", "sub": "距離 -3m ／ 張り +35%", "dist": -3, "tension": 35},
+    "reel_soft": {"label": "🧵 ゆっくり巻く", "sub": "距離 -1m ／ 張り +10%", "dist": -1, "tension": 10},
+    "loosen": {"label": "🤏 ドラグをゆるめる", "sub": "距離 +1m ／ 張り -30%", "dist": 1, "tension": -30},
+    "reset": {"label": "⚡ アワセ直し", "sub": "張りリセット＆次に巻く量2倍（1回だけ）", "dist": 0, "tension": 0},
 }
+
+
+GACHA_MULTI_COUNT = 10   # 「10連」の回数（料金は1回の料金 × 回数）
+
+
+def qty_picker(label: str, max_qty: int, key: str) -> int:
+    """まとめて買う／あげる／入れる個数を選ぶ（1〜max_qty）。上限より大きい値が残っていたら自動で直す。"""
+    max_qty = max(1, int(max_qty))
+    if key in st.session_state and int(st.session_state[key]) > max_qty:
+        st.session_state[key] = max_qty
+    return int(st.number_input(label, min_value=1, max_value=max_qty, step=1, key=key))
+
+
+def gacha_button_rows(key_prefix: str, coin_cost: int, point_cost: int, coin_have: int, point_have: int, on_spin):
+    """ガチャのボタン：「1回」と「10連」を、コイン／ポイントで。on_spin(method, times) が True なら画面を更新する。"""
+    n = GACHA_MULTI_COUNT
+    for times in (1, n):
+        col_coin, col_point = st.columns(2)
+        tag = "回す" if times == 1 else f"{n}連で回す"
+        with col_coin:
+            if st.button(f"🪙 {coin_cost * times}コインで{tag}", type="primary", use_container_width=True,
+                         disabled=coin_have < coin_cost * times, key=f"{key_prefix}_coin_{times}"):
+                if on_spin("coin", times):
+                    st.rerun()
+                st.warning("コインが足りません！")
+        with col_point:
+            if st.button(f"💎 {point_cost * times}ポイントで{tag}", type="primary", use_container_width=True,
+                         disabled=point_have < point_cost * times, key=f"{key_prefix}_point_{times}"):
+                if on_spin("point", times):
+                    st.rerun()
+                st.warning("IPPOポイントが足りません！")
+    st.caption(f"※ {n}連は、1回の料金 × {n} です。")
+
+
+def render_multi_gacha_list(title: str, rows: list, mark: str = "★"):
+    """10連の結果を、☆の多い順に一覧で見せる。rows は (☆の数, 表示テキスト) のリスト。"""
+    with st.container(border=True):
+        st.markdown(f"### {title}")
+        for stars, text in sorted(rows, key=lambda r: -int(r[0])):
+            st.write(f"{mark * int(stars)}　{text}")
+
+
+def aqua_fish_gacha_spin(method: str = "coin", times: int = 1) -> bool:
+    """魚ガチャを times 回まとめて回す。1回なら aqua_fish_gacha_result、複数なら aqua_fish_gacha_multi に結果を入れる。"""
+    if not pay_with(method, "fish_coins", AQUA_GACHA_COST_COINS * times, AQUA_GACHA_COST_POINTS * times):
+        return False
+    results = []
+    for _ in range(times):
+        got = random.choices(AQUA_GACHA_FISH, weights=[f["weight"] for f in AQUA_GACHA_FISH], k=1)[0]
+        obtained, bonus = obtain_aqua_fish(got)
+        results.append({"stars": get_fish_stars(got), "emoji": got["emoji"], "name": got["name"],
+                        "obtained": obtained, "bonus": bonus})
+    if times == 1:
+        st.session_state.aqua_fish_gacha_result = results[0]
+    else:
+        st.session_state.aqua_fish_gacha_multi = results
+    sync_aqua_tank_history()
+    save_progress()
+    return True
+
+
+def aqua_decor_gacha_spin(method: str = "coin", times: int = 1) -> bool:
+    """飾りガチャを times 回まとめて回す。1回なら aqua_decor_gacha_result、複数なら aqua_decor_gacha_multi に結果を入れる。"""
+    if not AQUA_GACHA_DECORATIONS:
+        return False
+    if not pay_with(method, "fish_coins", AQUA_DECOR_GACHA_COST_COINS * times, AQUA_DECOR_GACHA_PRICE * times):
+        return False
+    results = []
+    for _ in range(times):
+        got = random.choices(AQUA_GACHA_DECORATIONS, weights=[g["weight"] for g in AQUA_GACHA_DECORATIONS], k=1)[0]
+        st.session_state.aqua_decorations.append({
+            "id": got["id"], "name": got["name"], "emoji": got["emoji"],
+            "stars": got["stars"], "score": got["stars"], "display": True,
+        })
+        results.append(got)
+    if times == 1:
+        st.session_state.aqua_decor_gacha_result = results[0]
+    else:
+        st.session_state.aqua_decor_gacha_multi = results
+    sync_aqua_tank_history()
+    save_progress()
+    return True
 
 
 def pay_with(method: str, coin_key: str, coin_cost: int, point_cost: int) -> bool:
@@ -475,13 +608,37 @@ FISHING_FAIL_MESSAGES = [
 FISHING_PRACTICE_LEVELS = {"🌱 やさしい（☆1の魚）": 1, "🌿 ふつう（☆3の魚）": 3, "🌳 むずかしい（☆5の魚）": 5}
 
 
-def fishing_new_state(area_key, spot_key, rod_key, species, practice=False):
+def fishing_roll_intent(stars: int) -> str:
+    """魚の次ターンの気配（予兆）を決める。"""
+    w = FISHING_INTENT_WEIGHTS.get(int(stars), FISHING_INTENT_WEIGHTS[3])
+    return random.choices(list(w), weights=list(w.values()), k=1)[0]
+
+
+def fishing_make_sign(stars: int, temper: str) -> list:
+    """水面の気配（ヒント）。大きさの気配＋性格の気配の2行。"""
+    size_key = "small" if stars <= 2 else ("mid" if stars == 3 else "big")
+    return [random.choice(FISHING_SIZE_SIGNS[size_key]), random.choice(FISHING_TEMPER_SIGNS[temper])]
+
+
+def fishing_set_species(state: dict, species: dict):
+    """状態に魚の情報（☆・性格・気配・最初の距離）をセットする。"""
     stars = int(species["stars"])
-    max_stamina = FISHING_STAMINA.get(stars, 8)
-    return {"phase": "hit", "area": area_key, "spot": spot_key, "rod": rod_key, "fish_id": species["id"],
-            "stars": stars, "practice": practice,
-            "stamina": max_stamina, "max": max_stamina, "tension": 0, "combo": 0,
-            "mood": random.choice(list(FISHING_MOODS)), "log": []}
+    temper = species.get("temper")
+    if temper not in FISHING_TEMPERS:
+        temper = "shy" if random.random() < FISHING_SHY_RATE.get(stars, 0.4) else "lively"
+    state.update({"fish_id": species["id"], "stars": stars, "temper": temper,
+                  "start_distance": FISHING_START_DISTANCE.get(stars, 8),
+                  "sign": fishing_make_sign(stars, temper)})
+    state["distance"] = state["start_distance"]
+
+
+def fishing_new_state(area_key, spot_key, rod_key, species, practice=False):
+    state = {"phase": "lure", "area": area_key, "spot": spot_key, "rod": rod_key, "practice": practice,
+             "tension": 0, "reset_left": FISHING_RESET_USES, "double_next": False,
+             "chummed": False, "lure_msg": "", "log": []}
+    fishing_set_species(state, species)
+    state["intent"] = fishing_roll_intent(state["stars"])
+    return state
 
 
 def fishing_finish_catch(state: dict):
@@ -504,9 +661,11 @@ def fishing_finish_catch(state: dict):
     save_progress()
 
 
-def fishing_finish_fail(state: dict):
-    """逃げられてしまった。でも大丈夫！ 本番なら、挑戦ごほうびに少しだけおさかなコインがもらえる。"""
+def fishing_finish_fail(state: dict, reason: str = "line"):
+    """逃げられてしまった（reason: line=糸切れ / far=遠くへ逃げた / hook=針が外れた）。
+    でも大丈夫！ 本番なら、挑戦ごほうびに少しだけおさかなコインがもらえる。"""
     state["phase"] = "failed"
+    state["fail_reason"] = reason
     state["fail_message"] = random.choice(FISHING_FAIL_MESSAGES)
     state["fail_coins"] = 0
     if state.get("practice"):
@@ -520,43 +679,132 @@ def fishing_finish_fail(state: dict):
     save_progress()
 
 
+def fishing_do_lure(choice: str):
+    """誘い方を選ぶ。
+    ・まきエサ：おさかなコインを使って、今の魚より大きな魚が寄ってくるチャンス（1回だけ・まだ誘い出しは続く）
+    ・じっと待つ／ちょんちょん：魚の性格に合えば最初の距離が縮まる。合わなくても勝負はできるよ（金の竿は何でもOK）"""
+    state = st.session_state.aqua_fishing
+    if choice == "chum":
+        if state.get("chummed") or state["rod"] == "gold" or state.get("practice"):
+            return
+        if int(st.session_state.fish_coins) < FISHING_CHUM_COST_COINS:
+            return
+        st.session_state.fish_coins -= FISHING_CHUM_COST_COINS
+        state["chummed"] = True
+        old_stars = int(state["stars"])
+        new_species = fishing_pick_fish(state["area"], state["spot"], state["rod"])
+        if int(new_species["stars"]) > old_stars:
+            fishing_set_species(state, new_species)
+            state["intent"] = fishing_roll_intent(state["stars"])
+            state["lure_msg"] = "🍙 まきエサにつられて、さっきより大きな気配が近づいてきた…！"
+        else:
+            state["lure_msg"] = "🍙 まきエサをまいたよ！ 魚がそわそわしている…"
+        save_progress()
+        return
+    best = FISHING_TEMPERS[state["temper"]]["best_lure"]
+    start = int(state["start_distance"])
+    if choice == best or state["rod"] == "gold":
+        state["distance"] = max(2, start - FISHING_LURE_MATCH_BONUS)
+        state["tension"] = 0
+        state["lure_msg"] = f"🎯 ばっちり！ 魚が興味しんしん！ 最初の距離が {start - state['distance']}m ちぢまったよ。"
+    else:
+        state["distance"] = start + FISHING_LURE_MISS_DISTANCE
+        state["tension"] = FISHING_LURE_MISS_TENSION
+        state["lure_msg"] = "🤔 ちょっと警戒されたかも…。でも大丈夫、ここから勝負だよ！"
+    state["phase"] = "hit"
+
+
 def fishing_do_move(move: str):
     """魚とのやりとり1ターン。
-    ・魚のようすに合った操作 → 魚を引き寄せる（糸の張りもゆるむ）
-    ・合わない操作 → 糸の張りがたまる。🟥が3つたまると糸が切れて、魚に逃げられる（でも失敗しても大丈夫！）
-    ・金の釣り竿は糸が切れないので、必ず釣れる"""
+    ① プレイヤーの行動（巻く／ゆるめる／アワセ直し）で、距離とテンションが変わる
+    ② そのあと、魚の予兆（暴れる・潜る・疲れる…）が実際に起こる
+    ・距離0m → 釣り上げ成功 ／ テンション100%超え → 糸切れ ／ 距離15m以上 → 逃げられる（失敗しても大丈夫！）
+    ・金の釣り竿は糸が切れず、逃げられもしないので、必ず釣れる"""
     state = st.session_state.aqua_fishing
-    mood = state["mood"]
-    rod = FISHING_RODS[state["rod"]]
-    unbreakable = state["rod"] == "gold"
-    if move == "steady":
-        # 攻めずに糸の張りを整える。安全になる代わりに連続成功ボーナスは途切れる。
-        state["combo"] = 0
-        state["tension"] = max(0, state["tension"] - 1)
-        state["log"] = ["🧵 糸を整えた！ 魚は引き寄せられないけれど、糸の張りが1段階ゆるんだよ。"]
-        if state["tension"] == 0:
-            state["log"].append("✨ 糸に余裕ができたよ。次の動きを見極めよう！")
-    elif FISHING_MOODS[mood]["answer"] == move:
-        state["combo"] += 1
-        damage = int(rod["power"]) + (1 if state["combo"] >= FISHING_COMBO_BONUS_AT else 0)
-        state["stamina"] = max(0, state["stamina"] - damage)
-        state["tension"] = max(0, state["tension"] - 1)
-        text = f"✨ ナイス！ 魚を {damage} 引き寄せた！"
-        if state["combo"] >= FISHING_COMBO_BONUS_AT:
-            text += f"（{state['combo']}回連続！ おまけ+1）"
-        state["log"] = [text]
+    rod_key = state["rod"]
+    rod = FISHING_RODS[rod_key]
+    unbreakable = rod_key == "gold"
+    extra = max(0, (int(rod["power"]) - 2) // 2)     # 手作り0 / 銅0 / 銀1 / 金2
+    intent_key = state["intent"]
+    intent = FISHING_INTENTS[intent_key]
+    info = FISHING_MOVES[move]
+    log = []
+    is_reel = move in ("reel_hard", "reel_soft")
+
+    # ---- ① プレイヤーの行動 ----
+    dist = int(info["dist"])
+    tension = int(info["tension"])
+    if move == "reel_hard":
+        dist -= extra                       # 強い竿ほど、さらに寄せられる
+        tension -= 5 * extra                # 強い竿ほど、張りが少なめ
+    if is_reel and state.get("double_next"):
+        dist *= 2
+        state["double_next"] = False
+        log.append("⚡ アワセ直しの力で、引き寄せが2倍になった！")
+    if move == "reset":
+        if state.get("reset_left", 0) <= 0:
+            return
+        state["reset_left"] -= 1
+        state["tension"] = 0
+        state["double_next"] = True
+        log.append("⚡ アワセ直し！ 糸の張りがリセットされたよ。次に巻くとき、引き寄せが2倍！")
+    state["distance"] += dist
+    state["tension"] += tension
+
+    # ---- ② 魚の動き（予兆が実際に起こる） ----
+    f_dist = int(intent["dist"])
+    f_tension = int(intent["tension"])
+    if intent_key == "dash":
+        if move == "loosen":
+            f_tension = 0
+            log.append("🤏 ドラグをゆるめて、魚を泳がせた！ 糸は無事だよ。")
+        else:
+            log.append("💨 魚が一気に走った！")
+    elif intent_key == "rock":
+        if move == "loosen":
+            f_tension = 10
+            log.append("🌀 魚が岩かげに潜ったけど、ゆるめたおかげで張りは小さくすんだよ。")
+        elif move == "reel_hard":
+            log.append("🌀 魚が岩かげに潜った！ 糸がぐーんと張っている…！")
+        else:
+            log.append("🌀 魚が岩かげに潜った！ 糸が張ってきた。")
+    elif intent_key == "tired":
+        if is_reel:
+            f_dist = -2
+            log.append("🎯 チャンス！ 疲れた魚を一気に寄せた！ 距離 -2m おまけ！")
+        else:
+            log.append("😮\u200d💨 魚は疲れていたけど、今回は見送り。次はチャンスを活かそう！")
     else:
-        state["combo"] = 0
-        state["tension"] = min(FISHING_TENSION_MAX - 1, state["tension"] + 1) if unbreakable else state["tension"] + 1
-        state["log"] = ["😅 ちょっと違ったみたい…！ 糸がぴんと張ったよ。"]
-        if state["tension"] == FISHING_TENSION_MAX - 1 and not unbreakable:
-            state["log"].append("⚠️ 糸がかなり張っているよ！ 次はていねいに…")
-    if state["stamina"] <= 0:
+        log.append("🐟 魚はゆったり泳いでいる。")
+    state["distance"] += f_dist
+    state["tension"] += f_tension
+
+    # ---- 整える ----
+    state["tension"] = max(0, int(state["tension"]))
+    state["distance"] = max(0, int(state["distance"]))
+    if unbreakable:
+        state["tension"] = min(FISHING_TENSION_LIMIT - 5, state["tension"])
+        state["distance"] = min(FISHING_ESCAPE_DISTANCE - 1, state["distance"])
+    state["log"] = log
+
+    # ---- 結果 ----
+    if state["distance"] <= 0:
         fishing_finish_catch(state)
-    elif state["tension"] >= FISHING_TENSION_MAX:
-        fishing_finish_fail(state)
-    else:
-        state["mood"] = random.choices(list(FISHING_MOODS), weights=[35, 35, 30], k=1)[0]
+        return
+    if state["tension"] > FISHING_TENSION_LIMIT:
+        fishing_finish_fail(state, "line")
+        return
+    if state["distance"] >= FISHING_ESCAPE_DISTANCE:
+        fishing_finish_fail(state, "far")
+        return
+    if FISHING_HOOK_OFF_ENABLED and move == "loosen" and state["tension"] <= 0:
+        fishing_finish_fail(state, "hook")
+        return
+    if state["tension"] >= 80:
+        state["log"].append("⚠️ 糸がかなり張っているよ！ ゆるめるか、ゆっくり巻こう。")
+    if state["distance"] >= FISHING_ESCAPE_DISTANCE - 3:
+        state["log"].append("⚠️ 魚が遠くへ離れていく…！ 巻いて距離をつめよう。")
+    state["intent"] = fishing_roll_intent(state["stars"])
 
 
 def fishing_close(message: str):
@@ -580,7 +828,7 @@ def _render_fishing_select():
     message = st.session_state.pop("aqua_fishing_message", None)
     if message:
         st.success(message)
-    st.caption(f"魚は必ずかかるよ！ ①エリア → ②地点 → ③釣り竿 を選んで、釣りスタート🎣（1回 {FISHING_COST_POINTS} IPPOポイント）"
+    st.caption(f"魚は必ずかかるよ！ ①エリア → ②地点 → ③釣り竿 を選んで、水面の気配を読んで誘い出そう🎣（1回 {FISHING_COST_POINTS} IPPOポイント）"
                "　失敗しても大丈夫！ 挑戦するだけでえらいよ🌟")
     info_a, info_b = st.columns(2)
     info_a.metric("💎 IPPOポイント", st.session_state.ippo_points)
@@ -637,7 +885,7 @@ def _render_fishing_select():
 
     # ---- 練習 ----
     with st.expander("🎓 釣りの練習（IPPOポイントも竿も減らないよ）"):
-        st.caption("練習用のぬいぐるみ魚で、魚とのやりとりを試せるよ。釣り上げても図鑑やコインはもらえないけれど、"
+        st.caption("練習用のぬいぐるみ魚で、距離とテンションの綱引きを試せるよ（気配の観察と誘い出しは本番だけ）。釣り上げても図鑑やコインはもらえないけれど、"
                    "失敗しても大丈夫！ どの釣り竿でも試せるよ（金の釣り竿は糸が切れません）。")
         level_label = st.radio("むずかしさ", list(FISHING_PRACTICE_LEVELS), horizontal=True, key="aqua_practice_level")
         practice_rod = st.selectbox("練習で使う釣り竿", list(FISHING_RODS), key="aqua_practice_rod",
@@ -647,9 +895,45 @@ def _render_fishing_select():
                      "stars": FISHING_PRACTICE_LEVELS[level_label]}
             practice_state = fishing_new_state(area_key, spot_key, practice_rod, dummy, practice=True)
             practice_state["phase"] = "fight"
-            practice_state["log"] = ["🎓 練習スタート！ 魚のようすをよく見て、操作を選んでみよう。"]
+            practice_state["log"] = ["🎓 練習スタート！ 魚の予兆（次の動き）をよく見て、巻くかゆるめるか選んでみよう。"]
             st.session_state.aqua_fishing = practice_state
             st.rerun()
+
+
+def _render_fishing_lure(state):
+    st.markdown(render_fishing_map_svg(state["area"], state["spot"]), unsafe_allow_html=True)
+    area = FISHING_AREAS[state["area"]]
+    rod = FISHING_RODS[state["rod"]]
+    st.caption(f"{rod['emoji']} {rod['name']}　📍 {area['name']}の {state['spot']}地点（{area['spots'][state['spot']]}）")
+    with st.container(border=True):
+        st.markdown("### 🫧 水面のようすを観察しよう")
+        for line in state.get("sign", []):
+            st.write(line)
+        if state.get("lure_msg"):
+            st.success(state["lure_msg"])
+    st.write("どうやって誘い出す？ 魚の気配から、大きさや性格を想像してみよう🔍")
+    cols = st.columns(3)
+    for col, (lure_key, lure) in zip(cols, FISHING_LURES.items()):
+        with col:
+            disabled = False
+            if lure_key == "chum":
+                disabled = (state.get("chummed") or state["rod"] == "gold"
+                            or int(st.session_state.fish_coins) < FISHING_CHUM_COST_COINS)
+            if st.button(lure["label"], use_container_width=True, disabled=disabled,
+                         key=f"aqua_fishing_lure_{lure_key}"):
+                fishing_do_lure(lure_key)
+                st.rerun()
+            st.caption(lure["desc"])
+    if state["rod"] == "gold":
+        st.caption("🥇 金の釣り竿は、どの誘い方でも魚が興味しんしんになるよ！（まきエサは不要）")
+    elif state.get("chummed"):
+        st.caption("🍙 まきエサは使ったよ。あとは「待つ」か「ちょんちょん」で誘おう！")
+    if st.button("↩️ やめる", key="aqua_fishing_cancel_lure"):
+        st.session_state.ippo_points += FISHING_COST_POINTS   # まだ勝負が始まる前なので、ポイントは返すよ
+        st.session_state.aqua_fishing = None
+        save_progress()
+        st.rerun()
+    st.caption(f"「やめる」を押すと、{FISHING_COST_POINTS} IPPOポイントは返ってくるよ。")
 
 
 def _render_fishing_hit(state):
@@ -657,13 +941,15 @@ def _render_fishing_hit(state):
     area = FISHING_AREAS[state["area"]]
     rod = FISHING_RODS[state["rod"]]
     st.caption(f"{rod['emoji']} {rod['name']}　📍 {area['name']}の {state['spot']}地点（{area['spots'][state['spot']]}）")
+    if state.get("lure_msg"):
+        st.info(state["lure_msg"])
     st.markdown("### 🫧 ウキがぴくぴく動いた…！")
     st.write("何かがかかったみたい！ タイミングを合わせて「あわせる！」を押そう🎣")
     col_hit, col_back = st.columns([3, 1])
     with col_hit:
         if st.button("🎣 あわせる！", type="primary", use_container_width=True, key="aqua_fishing_hit"):
             state["phase"] = "fight"
-            state["log"] = ["⚡ ヒット！ 大物の予感…！ 魚とのやりとりが始まったよ！"]
+            state["log"] = [f"⚡ ヒット！ 魚との距離は {state['distance']}m。糸のテンションに気をつけて、引き寄せよう！"]
             st.rerun()
     with col_back:
         if st.button("↩️ やめる", use_container_width=True, key="aqua_fishing_cancel_hit"):
@@ -677,27 +963,40 @@ def _render_fishing_hit(state):
 def _render_fishing_fight(state):
     st.markdown(render_fishing_map_svg(state["area"], state["spot"]), unsafe_allow_html=True)
     rod = FISHING_RODS[state["rod"]]
-    mood = FISHING_MOODS[state["mood"]]
+    intent = FISHING_INTENTS[state["intent"]]
+    tension = max(0, min(FISHING_TENSION_LIMIT, int(state["tension"])))
+    distance = int(state["distance"])
     with st.container(border=True):
         if state.get("practice"):
             st.caption("🎓 練習中（ポイントも竿も減らないよ）")
-        st.markdown(f"### {mood['text']}")
-        pulled = 1 - state["stamina"] / state["max"]
-        st.progress(max(0.0, min(1.0, pulled)), text=f"🎣 引き寄せ {round(pulled * 100)}%")
-        tension = "🟥" * state["tension"] + "⬜" * (FISHING_TENSION_MAX - state["tension"])
-        st.write(f"🧵 糸の張りぐあい：{tension}　　🔥 連続：{state['combo']}回")
+        st.markdown(f"### {intent['text']}")
+        base = max(1, int(state.get("start_distance", 8)))
+        pulled = max(0.0, min(1.0, 1 - distance / base))
+        st.progress(pulled, text=f"📏 魚との距離：{distance}m　（0m で釣り上げ！／{FISHING_ESCAPE_DISTANCE}m で逃げられちゃう）")
+        zone = "🟢 余裕あり" if tension < 40 else ("🟡 いい張り" if tension < 75 else "🔴 あぶない！")
+        st.progress(tension / FISHING_TENSION_LIMIT, text=f"🧵 糸のテンション：{tension}%　{zone}")
+        extra_info = [f"⚡ アワセ直し：あと{int(state.get('reset_left', 0))}回"]
+        if state.get("double_next"):
+            extra_info.append("✨ 次に巻くと引き寄せ2倍！")
+        st.write("　".join(extra_info))
         if state["rod"] == "gold":
-            st.caption(f"{rod['emoji']} {rod['name']}：糸が切れないから、安心して挑戦しよう！")
+            st.caption(f"{rod['emoji']} {rod['name']}：糸が切れないし、魚も逃げないから、安心して挑戦しよう！")
         else:
-            st.caption(f"{rod['emoji']} {rod['name']}：🟥が{FISHING_TENSION_MAX}つたまると糸が切れちゃうよ。うまくいくと、張りがゆるむよ。")
+            st.caption(f"{rod['emoji']} {rod['name']}：テンションが{FISHING_TENSION_LIMIT}%を超えると糸が切れちゃうよ。"
+                       "予兆を見て、巻くかゆるめるか考えてみよう！")
     for line in state.get("log", []):
         st.write(line)
-    cols = st.columns(4)
-    for col, (move_key, label) in zip(cols, FISHING_MOVES.items()):
-        with col:
-            if st.button(label, use_container_width=True, key=f"aqua_fishing_move_{move_key}"):
-                fishing_do_move(move_key)
-                st.rerun()
+    rows = list(FISHING_MOVES.items())
+    for pair in (rows[:2], rows[2:]):
+        cols = st.columns(2)
+        for col, (move_key, mv) in zip(cols, pair):
+            with col:
+                disabled = move_key == "reset" and int(state.get("reset_left", 0)) <= 0
+                if st.button(mv["label"], use_container_width=True, disabled=disabled,
+                             key=f"aqua_fishing_move_{move_key}"):
+                    fishing_do_move(move_key)
+                    st.rerun()
+                st.caption(mv["sub"])
     cancel_text = "↩️ 練習をやめる" if state.get("practice") else "↩️ 釣りをやめる（ポイントは戻らないよ）"
     if st.button(cancel_text, key="aqua_fishing_cancel_fight"):
         st.session_state.aqua_fishing = None
@@ -707,6 +1006,8 @@ def _render_fishing_fight(state):
 def _render_fishing_failed(state):
     st.markdown('<div style="text-align:center; font-size:72px; line-height:1.1;">🌊💦</div>', unsafe_allow_html=True)
     st.markdown("## 🐟 魚に逃げられちゃった…！")
+    st.caption({"line": "🧵 糸がぴんぴんに張って、切れちゃったよ。", "far": "🌊 魚が遠くまで泳いでいっちゃったよ。",
+                "hook": "🪝 ゆるめすぎて、針が外れちゃったよ。"}.get(state.get("fail_reason"), ""))
     st.success(state.get("fail_message", "🌟 挑戦したことがすごいよ！"))
     if state.get("practice"):
         st.info("🎓 練習だから大丈夫！ 何度でもやり直せるよ。")
@@ -800,6 +1101,8 @@ def render_aqua_fishing_tab():
         st.session_state.aqua_fishing = state
     if state is None:
         _render_fishing_select()
+    elif state["phase"] == "lure":
+        _render_fishing_lure(state)
     elif state["phase"] == "hit":
         _render_fishing_hit(state)
     elif state["phase"] == "fight":
@@ -1963,33 +2266,40 @@ def dino_gacha_pool() -> list:
     return [(key, info) for key, info in DINO_SPECIES.items() if int(info.get("stars", 0)) > 0]
 
 
-def dino_gacha_spin(method: str = "coin") -> bool:
-    """恐竜ガチャを1回回す。恐竜コイン（method="coin"）かIPPOポイント（"point"）を使い、結果を dino_gacha_result に入れる。回せなければFalse。
+def dino_gacha_spin(method: str = "coin", times: int = 1) -> bool:
+    """恐竜ガチャを times 回まとめて回す。恐竜コイン（method="coin"）かIPPOポイント（"point"）を使う。
+    1回なら dino_gacha_result、複数なら dino_gacha_multi に結果を入れる。回せなければFalse。
     すでに仲間の恐竜が出たときは、★の数に応じた経験値がその恐竜に入る。"""
     pool = dino_gacha_pool()
-    if not pool or not pay_with(method, "dino_coins", DINO_GACHA_COST_COINS, DINO_GACHA_COST_POINTS):
+    if not pool or not pay_with(method, "dino_coins", DINO_GACHA_COST_COINS * times, DINO_GACHA_COST_POINTS * times):
         return False
     star_list = sorted({int(info["stars"]) for _, info in pool})
     weights = [max(0.0, float(DINO_GACHA_RATES.get(s, 0))) for s in star_list]
     if sum(weights) <= 0:
         weights = [1.0] * len(star_list)
-    stars = random.choices(star_list, weights=weights, k=1)[0]
-    key, info = random.choice([(k, i) for k, i in pool if int(i["stars"]) == stars])
+    results = []
+    for _ in range(times):
+        stars = random.choices(star_list, weights=weights, k=1)[0]
+        key, info = random.choice([(k, i) for k, i in pool if int(i["stars"]) == stars])
 
-    owned = next((d for d in st.session_state.dino_owned if d["species"] == key), None)
-    result = {"key": key, "stars": stars, "name": info["name"], "emoji": info["emoji"],
-              "comment": info.get("gacha_comment", ""), "is_new": owned is None}
-    if owned is None:
-        st.session_state.dino_owned.append({"id": f"{key}_1", "species": key, "exp": 0,
-                                            "custom_name": "", "hp_bonus": 0, "attack_bonus": 0,
-                                            "speed_bonus": 0, "growth_log": []})
-        log_dino_event(f"🎰 ガチャで {info['emoji']} {info['name']} が仲間になった！")
+        owned = next((d for d in st.session_state.dino_owned if d["species"] == key), None)
+        result = {"key": key, "stars": stars, "name": info["name"], "emoji": info["emoji"],
+                  "comment": info.get("gacha_comment", ""), "is_new": owned is None}
+        if owned is None:
+            st.session_state.dino_owned.append({"id": f"{key}_1", "species": key, "exp": 0,
+                                                "custom_name": "", "hp_bonus": 0, "attack_bonus": 0,
+                                                "speed_bonus": 0, "growth_log": []})
+            log_dino_event(f"🎰 ガチャで {info['emoji']} {info['name']} が仲間になった！")
+        else:
+            result["dup_exp"] = stars * DINO_GACHA_DUP_EXP_PER_STAR
+            before = dino_level(owned)
+            add_dino_exp(owned, result["dup_exp"])
+            result["level_up"] = dino_level(owned) if dino_level(owned) > before else None
+        results.append(result)
+    if times == 1:
+        st.session_state.dino_gacha_result = results[0]
     else:
-        result["dup_exp"] = stars * DINO_GACHA_DUP_EXP_PER_STAR
-        before = dino_level(owned)
-        add_dino_exp(owned, result["dup_exp"])
-        result["level_up"] = dino_level(owned) if dino_level(owned) > before else None
-    st.session_state.dino_gacha_result = result
+        st.session_state.dino_gacha_multi = results
     save_progress()
     return True
 
@@ -2785,15 +3095,25 @@ def render_candy_jar_section():
                 picker.append({"emoji": gacha_candy["emoji"],
                                "label": f"{gacha_candy['name']} {'★' * int(gacha_candy['stars'])}",
                                "shop_key": f"gacha_{gacha_candy['id']}", "stock": None})
+        _jar_space = max(0, int(st.session_state.jar_capacity) - len(st.session_state.jar_candies))
+        put_qty = 1
+        if not is_full:
+            put_qty = qty_picker(f"🫙 一度に入れる個数（あと{_jar_space}個入るよ）", _jar_space, "candy_jar_put_qty")
         for candy in picker:
             candy_cost = CANDY_COST_POINTS if candy["shop_key"] is None else CANDY_SHOP_EXTRA_COST_POINTS
-            label = f"{candy['emoji']}\n\n{candy['label']}\n💎{candy_cost}"
+            label = f"{candy['emoji']}\n\n{candy['label']}\n💎{candy_cost}" + (f" ×{put_qty}（💎{candy_cost * put_qty}）" if put_qty > 1 else "")
             button_key = f"btn_{candy['emoji']}" if candy["shop_key"] is None else f"btn_shop_{candy['shop_key']}"
             if st.button(label, use_container_width=True, key=button_key,
-                         disabled=(st.session_state.ippo_points < candy_cost or is_full)):
+                         disabled=(st.session_state.ippo_points < candy_cost * put_qty or is_full)):
                 play_click_sound()
-                if candy_jar_put_candy(candy["emoji"], candy["shop_key"]):
-                    st.toast(f"{candy['emoji']} を瓶に入れたよ！やったね！")
+                _put_done = 0
+                for _ in range(put_qty):
+                    if candy_jar_put_candy(candy["emoji"], candy["shop_key"]):
+                        _put_done += 1
+                    else:
+                        break
+                if _put_done:
+                    st.toast(f"{candy['emoji']} を{_put_done}個、瓶に入れたよ！やったね！")
                 st.session_state.praise_message = ""
                 save_progress()
                 st.rerun()
@@ -2845,10 +3165,11 @@ def candy_gacha_give_materials(stars: int) -> dict:
     return gained
 
 
-def candy_gacha_spin(method: str = "coin"):
-    """ガチャを1回回す。お菓子コイン（method="coin"）かIPPOポイント（"point"）を使い、結果を candy_gacha_result に入れる。回せなければFalse。"""
+def candy_gacha_spin(method: str = "coin", times: int = 1):
+    """お菓子ガチャを times 回まとめて回す。お菓子コイン（method="coin"）かIPPOポイント（"point"）を使う。
+    1回なら candy_gacha_result、複数なら candy_gacha_multi に結果を入れる。回せなければFalse。"""
     pool = candy_gacha_pool()
-    if not pool or not pay_with(method, "candy_coins", CANDY_GACHA_COST_COINS, CANDY_GACHA_COST_POINTS):
+    if not pool or not pay_with(method, "candy_coins", CANDY_GACHA_COST_COINS * times, CANDY_GACHA_COST_POINTS * times):
         return False
 
     rates = candy_gacha_rates()
@@ -2856,21 +3177,27 @@ def candy_gacha_spin(method: str = "coin"):
     weights = [max(0.0, rates.get(s, 0)) for s in star_list]
     if sum(weights) <= 0:
         weights = [1.0] * len(star_list)
-    stars = random.choices(star_list, weights=weights, k=1)[0]
-    got = random.choice([c for c in pool if int(c["stars"]) == stars])
+    results = []
+    for _ in range(times):
+        stars = random.choices(star_list, weights=weights, k=1)[0]
+        got = random.choice([c for c in pool if int(c["stars"]) == stars])
 
-    owned = st.session_state.candy_gacha_owned
-    is_new = int(owned.get(got["id"], 0)) <= 0
-    owned[got["id"]] = int(owned.get(got["id"], 0)) + 1
+        owned = st.session_state.candy_gacha_owned
+        is_new = int(owned.get(got["id"], 0)) <= 0
+        owned[got["id"]] = int(owned.get(got["id"], 0)) + 1
 
-    result = {"id": got["id"], "emoji": got.get("emoji", "🍬"), "name": got.get("name", ""),
-              "stars": stars, "is_new": is_new, "win_comment": got.get("win_comment", ""),
-              "stats": CANDY_JAR_ORDER_DATA.get("candy_stats", {}).get(got.get("emoji", ""), {})}
-    if not is_new:
-        result["materials"] = candy_gacha_give_materials(stars)
-        comments = CANDY_JAR_ORDER_DATA.get("gacha_duplicate_comments") or ["同じお菓子が出たよ！ 材料をプレゼントするね🎁"]
-        result["dup_comment"] = random.choice(comments)
-    st.session_state.candy_gacha_result = result
+        result = {"id": got["id"], "emoji": got.get("emoji", "🍬"), "name": got.get("name", ""),
+                  "stars": stars, "is_new": is_new, "win_comment": got.get("win_comment", ""),
+                  "stats": CANDY_JAR_ORDER_DATA.get("candy_stats", {}).get(got.get("emoji", ""), {})}
+        if not is_new:
+            result["materials"] = candy_gacha_give_materials(stars)
+            comments = CANDY_JAR_ORDER_DATA.get("gacha_duplicate_comments") or ["同じお菓子が出たよ！ 材料をプレゼントするね🎁"]
+            result["dup_comment"] = random.choice(comments)
+        results.append(result)
+    if times == 1:
+        st.session_state.candy_gacha_result = results[0]
+    else:
+        st.session_state.candy_gacha_multi = results
     save_progress()
     return True
 
@@ -2906,21 +3233,29 @@ def render_candy_gacha_tab():
                 )
                 st.success(f"🎁 もらった材料：{gained_text}")
 
+    multi = st.session_state.pop("candy_gacha_multi", None)
+    if multi:
+        play_candy_gacha_sound()
+        if any(r["stars"] >= 4 and r["is_new"] for r in multi):
+            st.balloons()
+        rows = [(r["stars"], f"{r['emoji']} {r['name']}　{'🆕 はじめまして！' if r['is_new'] else '（持っているお菓子 → 材料をもらったよ🎁）'}")
+                for r in multi]
+        render_multi_gacha_list(f"🎰 {len(multi)}連の結果", rows)
+        total_materials = {}
+        for r in multi:
+            for k, n in r.get("materials", {}).items():
+                total_materials[k] = total_materials.get(k, 0) + n
+        if total_materials:
+            st.success("🎁 もらった材料：" + "　".join(
+                f"{CANDY_SHOP_MATERIALS[k]['emoji']}{CANDY_SHOP_MATERIALS[k]['name']} ×{n}"
+                for k, n in total_materials.items() if k in CANDY_SHOP_MATERIALS))
+
     pool = candy_gacha_pool()
     if not pool:
         st.info("🚧 ガチャのお菓子は準備中です！（candy_jar_orders.json の candy_catalog にガチャのお菓子を入れると遊べます）")
     else:
-        _cgc, _cgp = st.columns(2)
-        with _cgc:
-            if st.button(f"🪙 {CANDY_GACHA_COST_COINS}コインで回す", type="primary", use_container_width=True,
-                         disabled=st.session_state.candy_coins < CANDY_GACHA_COST_COINS, key="candy_gacha_spin_coin"):
-                if candy_gacha_spin("coin"):
-                    st.rerun()
-        with _cgp:
-            if st.button(f"💎 {CANDY_GACHA_COST_POINTS}ポイントで回す", type="primary", use_container_width=True,
-                         disabled=st.session_state.ippo_points < CANDY_GACHA_COST_POINTS, key="candy_gacha_spin_point"):
-                if candy_gacha_spin("point"):
-                    st.rerun()
+        gacha_button_rows("candy_gacha", CANDY_GACHA_COST_COINS, CANDY_GACHA_COST_POINTS,
+                          st.session_state.candy_coins, st.session_state.ippo_points, candy_gacha_spin)
         if st.session_state.candy_coins < CANDY_GACHA_COST_COINS and st.session_state.ippo_points < CANDY_GACHA_COST_POINTS:
             st.caption("コイン（スイーツを売ったり、瓶を渡したりして集めよう🪙）か、IPPOポイントが貯まったら回せるよ！")
 
@@ -3227,11 +3562,12 @@ def render_candy_shop():
         st.write("使うと、次にお店をひらいたとき、選んだお客さんが **1回だけ必ず** 来てくれるよ！（1枚使いきり）")
         st.caption("使うときは「🧁 商品棚」タブの『📒 常連さんノート』で、会ったことのあるお客さんに使えます。")
         st.write(f"所持：{int(st.session_state.get('candy_shop_invite_tickets', 0))}枚")
-        if st.button(f"チケットを1枚買う：🪙 {CANDY_INVITE_TICKET_PRICE}",
-                     disabled=st.session_state.candy_coins < CANDY_INVITE_TICKET_PRICE,
+        _q = qty_picker("枚数", st.session_state.candy_coins // max(1, CANDY_INVITE_TICKET_PRICE), "qty_candy_ticket")
+        if st.button(f"チケットを{_q}枚買う：🪙 {CANDY_INVITE_TICKET_PRICE * _q}",
+                     disabled=st.session_state.candy_coins < CANDY_INVITE_TICKET_PRICE * _q,
                      key="candy_shop_buy_invite_ticket"):
-            st.session_state.candy_coins -= CANDY_INVITE_TICKET_PRICE
-            st.session_state.candy_shop_invite_tickets = int(st.session_state.get("candy_shop_invite_tickets", 0)) + 1
+            st.session_state.candy_coins -= CANDY_INVITE_TICKET_PRICE * _q
+            st.session_state.candy_shop_invite_tickets = int(st.session_state.get("candy_shop_invite_tickets", 0)) + _q
             save_progress()
             st.rerun()
         st.markdown("#### 🧁 材料")
@@ -3240,9 +3576,10 @@ def render_candy_shop():
             with cols[idx % 2]:
                 st.write(f"{item['emoji']} **{item['name']}**")
                 st.caption(f"所持：{st.session_state.candy_shop_materials.get(material_key, 0)}")
-                if st.button(f"1個購入：🪙 {item['price']}", key=f"candy_shop_buy_material_{material_key}",
-                             disabled=st.session_state.candy_coins < item["price"]):
-                    candy_shop_buy_material(material_key)
+                _q = qty_picker("個数", st.session_state.candy_coins // max(1, item["price"]), f"qty_candy_material_{material_key}")
+                if st.button(f"{_q}個購入：🪙 {item['price'] * _q}", key=f"candy_shop_buy_material_{material_key}",
+                             disabled=st.session_state.candy_coins < item["price"] * _q):
+                    candy_shop_buy_material(material_key, _q)
                     st.rerun()
 
         st.markdown("#### 🍬 追加のお菓子（瓶に入れる用）")
@@ -3280,15 +3617,16 @@ def render_candy_shop():
         st.caption("お菓子コイン500枚で、IPPOポイントを1ポイント交換できます。")
         st.write(f"現在のお菓子コイン：🪙 {st.session_state.candy_coins}枚")
         st.write(f"現在のIPPOポイント：💎 {st.session_state.ippo_points}ポイント")
+        _ex_q = qty_picker("交換するポイント数", st.session_state.candy_coins // 500, "qty_candy_exchange")
         if st.button(
-            "💎 500お菓子コインで1IPPOポイントと交換",
-            disabled=st.session_state.candy_coins < 500,
+            f"💎 {500 * _ex_q}お菓子コインで{_ex_q}IPPOポイントと交換",
+            disabled=st.session_state.candy_coins < 500 * _ex_q,
             key="candy_shop_exchange_ippo_point",
         ):
-            st.session_state.candy_coins -= 500
-            st.session_state.ippo_points += 1
+            st.session_state.candy_coins -= 500 * _ex_q
+            st.session_state.ippo_points += _ex_q
             save_progress()
-            st.success("IPPOポイントを1ポイント受け取ったよ！")
+            st.success(f"IPPOポイントを{_ex_q}ポイント受け取ったよ！")
             st.rerun()
 
     if _candy_tab == "🎰 お菓子ガチャ":
@@ -6604,16 +6942,24 @@ elif st.session_state.page in [
                     with shop_cols[idx % 2]:
                         st.markdown(f"### {fish_data['emoji']} {fish_data['name']}　{'☆' * fish_data['stars']}")
                         st.write(f"🪙 {fish_data['price']} おさかなコイン")
-                        if st.button("購入する", key=f"buy_shop_fish_{fish_data['id']}", use_container_width=True):
-                            if st.session_state.fish_coins >= fish_data["price"]:
-                                st.session_state.fish_coins -= fish_data["price"]
-                                obtained, bonus = obtain_aqua_fish(fish_data)
+                        _q = qty_picker("個数", st.session_state.fish_coins // max(1, fish_data["price"]), f"qty_shop_fish_{fish_data['id']}")
+                        if st.button(f"購入する（×{_q}／🪙{fish_data['price'] * _q}）", key=f"buy_shop_fish_{fish_data['id']}", use_container_width=True):
+                            _total = fish_data["price"] * _q
+                            if st.session_state.fish_coins >= _total:
+                                st.session_state.fish_coins -= _total
+                                _got, _bonus = 0, 0
+                                for _ in range(_q):
+                                    _ok, _b = obtain_aqua_fish(fish_data)
+                                    if _ok:
+                                        _got += 1
+                                    else:
+                                        _bonus += _b
                                 sync_aqua_tank_history()
                                 save_progress()
-                                if obtained:
-                                    st.success(f"{fish_data['emoji']} {fish_data['name']}が仲間入り！")
-                                else:
-                                    st.success(f"同じ種類は5匹まで！ 豪華度 +{bonus} に変換しました。")
+                                if _got:
+                                    st.success(f"{fish_data['emoji']} {fish_data['name']}が{_got}匹、仲間入り！")
+                                if _bonus:
+                                    st.success(f"同じ種類は5匹まで！ あふれた分は豪華度 +{_bonus} に変換しました。")
                                 st.rerun()
                             else:
                                 st.warning("おさかなコインが足りません！")
@@ -6632,12 +6978,14 @@ elif st.session_state.page in [
                         else:
                             st.write(f"{food['pack']}回分 ／ {food['price']} おさかなコイン")
                             st.write(f"1回の餌やりで **+{food['feed_points']}成長ポイント**")
-                        if st.button("購入する", key=f"buy_food_{food_key}", use_container_width=True):
-                            if st.session_state.fish_coins >= food["price"]:
-                                st.session_state.fish_coins -= food["price"]
-                                st.session_state.aqua_food_inventory[food_key] = st.session_state.aqua_food_inventory.get(food_key, 0) + food["pack"]
+                        _q = qty_picker("セット数", st.session_state.fish_coins // max(1, food["price"]), f"qty_buy_food_{food_key}")
+                        if st.button(f"購入する（×{_q}／🪙{food['price'] * _q}）", key=f"buy_food_{food_key}", use_container_width=True):
+                            _total = food["price"] * _q
+                            if st.session_state.fish_coins >= _total:
+                                st.session_state.fish_coins -= _total
+                                st.session_state.aqua_food_inventory[food_key] = st.session_state.aqua_food_inventory.get(food_key, 0) + food["pack"] * _q
                                 save_progress()
-                                st.success(f"{food['name']}を{food['pack']}回分購入しました！")
+                                st.success(f"{food['name']}を{food['pack'] * _q}回分購入しました！")
                                 st.rerun()
                             else:
                                 st.warning("おさかなコインが足りません！")
@@ -6650,13 +6998,16 @@ elif st.session_state.page in [
                     with decor_cols[idx % 2]:
                         st.markdown(f"### {decor['emoji']} {decor['name']}")
                         st.write(f"{decor['price']} おさかなコイン ／ 豪華度 +{decor['score']}")
-                        if st.button("飾る", key=f"buy_decor_{decor['id']}", use_container_width=True):
-                            if st.session_state.fish_coins >= decor["price"]:
-                                st.session_state.fish_coins -= decor["price"]
-                                st.session_state.aqua_decorations.append({"id": decor["id"], "name": decor["name"], "emoji": decor["emoji"], "score": decor["score"], "display": True})
+                        _q = qty_picker("個数", st.session_state.fish_coins // max(1, decor["price"]), f"qty_buy_decor_{decor['id']}")
+                        if st.button(f"飾る（×{_q}／🪙{decor['price'] * _q}）", key=f"buy_decor_{decor['id']}", use_container_width=True):
+                            _total = decor["price"] * _q
+                            if st.session_state.fish_coins >= _total:
+                                st.session_state.fish_coins -= _total
+                                for _ in range(_q):
+                                    st.session_state.aqua_decorations.append({"id": decor["id"], "name": decor["name"], "emoji": decor["emoji"], "score": decor["score"], "display": True})
                                 sync_aqua_tank_history()
                                 save_progress()
-                                st.success(f"{decor['emoji']} {decor['name']}を水槽に置きました！")
+                                st.success(f"{decor['emoji']} {decor['name']}を{_q}個、水槽に置きました！")
                                 st.rerun()
                             else:
                                 st.warning("おさかなコインが足りません！")
@@ -6673,12 +7024,14 @@ elif st.session_state.page in [
                         st.caption(rod["desc"])
                         st.caption(f"出やすさ：{fishing_rod_rate_text(rod_key)}")
                         st.caption(f"持っている数：{int(st.session_state.aqua_rods.get(rod_key, 0))}本")
-                        if st.button("購入する", key=f"buy_rod_{rod_key}", use_container_width=True):
-                            if st.session_state.fish_coins >= rod["price"]:
-                                st.session_state.fish_coins -= rod["price"]
-                                st.session_state.aqua_rods[rod_key] = int(st.session_state.aqua_rods.get(rod_key, 0)) + 1
+                        _q = qty_picker("本数", st.session_state.fish_coins // max(1, rod["price"]), f"qty_buy_rod_{rod_key}")
+                        if st.button(f"購入する（×{_q}／🪙{rod['price'] * _q}）", key=f"buy_rod_{rod_key}", use_container_width=True):
+                            _total = rod["price"] * _q
+                            if st.session_state.fish_coins >= _total:
+                                st.session_state.fish_coins -= _total
+                                st.session_state.aqua_rods[rod_key] = int(st.session_state.aqua_rods.get(rod_key, 0)) + _q
                                 save_progress()
-                                st.success(f"{rod['emoji']} {rod['name']}を買いました！ 「🎣 釣り」で使えるよ。")
+                                st.success(f"{rod['emoji']} {rod['name']}を{_q}本買いました！ 「🎣 釣り」で使えるよ。")
                                 st.rerun()
                             else:
                                 st.warning("おさかなコインが足りません！")
@@ -6696,27 +7049,14 @@ elif st.session_state.page in [
                     st.success(f"🎉 {'☆' * fish_gacha_result['stars']}！ {fish_gacha_result['emoji']} {fish_gacha_result['name']}が出ました！")
                 else:
                     st.success(f"🎉 {fish_gacha_result['name']}は5匹所持済み！ 豪華度 +{fish_gacha_result['bonus']} に変換しました。")
-            _fg_coin_col, _fg_point_col = st.columns(2)
-            _fish_gacha_method = None
-            with _fg_coin_col:
-                if st.button(f"🪙 {AQUA_GACHA_COST_COINS}コインで回す！", type="primary", use_container_width=True,
-                             disabled=st.session_state.fish_coins < AQUA_GACHA_COST_COINS, key="aqua_gacha_coin"):
-                    _fish_gacha_method = "coin"
-            with _fg_point_col:
-                if st.button(f"💎 {AQUA_GACHA_COST_POINTS}ポイントで回す！", type="primary", use_container_width=True,
-                             disabled=st.session_state.ippo_points < AQUA_GACHA_COST_POINTS, key="aqua_gacha_point"):
-                    _fish_gacha_method = "point"
-            if _fish_gacha_method:
-                if pay_with(_fish_gacha_method, "fish_coins", AQUA_GACHA_COST_COINS, AQUA_GACHA_COST_POINTS):
-                    got = random.choices(AQUA_GACHA_FISH, weights=[f["weight"] for f in AQUA_GACHA_FISH], k=1)[0]
-                    obtained, bonus = obtain_aqua_fish(got)
-                    st.session_state.aqua_fish_gacha_result = {"stars": get_fish_stars(got), "emoji": got["emoji"],
-                                                              "name": got["name"], "obtained": obtained, "bonus": bonus}
-                    sync_aqua_tank_history()
-                    save_progress()
-                    st.rerun()
-                else:
-                    st.warning("コイン（またはIPPOポイント）が足りません！")
+            fish_gacha_multi = st.session_state.pop("aqua_fish_gacha_multi", None)
+            if fish_gacha_multi:
+                play_aqua_gacha_sound(max(r["stars"] for r in fish_gacha_multi), delay=0)
+                render_multi_gacha_list(f"🎰 {len(fish_gacha_multi)}連の結果", [
+                    (r["stars"], f"{r['emoji']} {r['name']}" + ("" if r["obtained"] else f"　（5匹所持済み → 豪華度 +{r['bonus']}）"))
+                    for r in fish_gacha_multi], mark="☆")
+            gacha_button_rows("aqua_gacha", AQUA_GACHA_COST_COINS, AQUA_GACHA_COST_POINTS,
+                              st.session_state.fish_coins, st.session_state.ippo_points, aqua_fish_gacha_spin)
             st.caption("ガチャとショップでは魚の種類を分けています。釣り限定の魚もいるよ🎣")
 
             st.write("---")
@@ -6730,33 +7070,17 @@ elif st.session_state.page in [
                 play_aqua_gacha_sound(decor_result["stars"], delay=0)
                 st.success(f"🎉 {'☆' * decor_result['stars']}！ {decor_result['emoji']} {decor_result['name']}が出ました！（豪華度 +{decor_result['stars']}）")
 
+            decor_multi = st.session_state.pop("aqua_decor_gacha_multi", None)
+            if decor_multi:
+                play_aqua_gacha_sound(max(r["stars"] for r in decor_multi), delay=0)
+                render_multi_gacha_list(f"🎰 {len(decor_multi)}連の結果", [
+                    (r["stars"], f"{r['emoji']} {r['name']}（豪華度 +{r['stars']}）") for r in decor_multi], mark="☆")
+
             if not AQUA_GACHA_DECORATIONS:
                 st.info("🚧 飾りガチャは準備中です！（data/goods.json にガチャの飾りを入れると遊べます）")
             else:
-                _dg_coin_col, _dg_point_col = st.columns(2)
-                _decor_gacha_method = None
-                with _dg_coin_col:
-                    if st.button(f"🪙 {AQUA_DECOR_GACHA_COST_COINS}コインで飾りガチャ！", type="primary", use_container_width=True,
-                                 disabled=st.session_state.fish_coins < AQUA_DECOR_GACHA_COST_COINS, key="aqua_decor_gacha_coin"):
-                        _decor_gacha_method = "coin"
-                with _dg_point_col:
-                    if st.button(f"💎 {AQUA_DECOR_GACHA_PRICE}ポイントで飾りガチャ！", type="primary", use_container_width=True,
-                                 disabled=st.session_state.ippo_points < AQUA_DECOR_GACHA_PRICE, key="aqua_decor_gacha_point"):
-                        _decor_gacha_method = "point"
-                if _decor_gacha_method:
-                    if pay_with(_decor_gacha_method, "fish_coins", AQUA_DECOR_GACHA_COST_COINS, AQUA_DECOR_GACHA_PRICE):
-                        got = random.choices(AQUA_GACHA_DECORATIONS,
-                                             weights=[g["weight"] for g in AQUA_GACHA_DECORATIONS], k=1)[0]
-                        st.session_state.aqua_decorations.append({
-                            "id": got["id"], "name": got["name"], "emoji": got["emoji"],
-                            "stars": got["stars"], "score": got["stars"], "display": True,
-                        })
-                        st.session_state.aqua_decor_gacha_result = got
-                        sync_aqua_tank_history()
-                        save_progress()
-                        st.rerun()
-                    else:
-                        st.warning("コイン（またはIPPOポイント）が足りません！")
+                gacha_button_rows("aqua_decor_gacha", AQUA_DECOR_GACHA_COST_COINS, AQUA_DECOR_GACHA_PRICE,
+                                  st.session_state.fish_coins, st.session_state.ippo_points, aqua_decor_gacha_spin)
             st.caption("ガチャで出た飾りは、そのまま水槽に飾られます。「📦 持っている飾り・餌」で展示のON/OFFができます。")
 
         # ===== 🎣 釣り =====
@@ -6921,33 +7245,37 @@ elif st.session_state.page in [
                 displayed_indices = [i for i, fish in enumerate(fish_list) if fish.get("display", True)]
                 st.caption("展示水槽にいる魚だけに、1匹あたり+3成長ポイント。")
                 st.write(f"展示中：{len(displayed_indices)}匹 ／ 持っている餌の塊：**{bundle_stock}個**")
-                if st.button("🍙 展示水槽の魚全員にあげる",
+                _bq = qty_picker("使う個数", bundle_stock, "qty_feed_bundle")
+                if st.button(f"🍙 展示水槽の魚全員にあげる（×{_bq}）",
                              disabled=bundle_stock == 0 or not displayed_indices,
                              key="aqua_feed_bundle", use_container_width=True):
-                    if st.session_state.aqua_food_inventory.get("bundle", 0) > 0 and displayed_indices:
-                        st.session_state.aqua_food_inventory["bundle"] -= 1
+                    _bq = min(_bq, st.session_state.aqua_food_inventory.get("bundle", 0))
+                    if _bq > 0 and displayed_indices:
+                        st.session_state.aqua_food_inventory["bundle"] -= _bq
                         for i in displayed_indices:
-                            give_fish_food(i, "bundle", play_sound=False)
+                            give_fish_food(i, "bundle", _bq, play_sound=False)
                         play_aqua_feed_sound(delay=0)
                         sync_aqua_tank_history()
                         save_progress()
-                        st.success(f"🎉 展示中の{len(displayed_indices)}匹に餌をあげました！")
+                        st.success(f"🎉 展示中の{len(displayed_indices)}匹に餌を{_bq}個ずつあげました！")
                         st.rerun()
 
                 st.markdown("#### 🎁 全体の餌の塊")
                 st.caption("非展示の魚も含め、所持しているすべての魚に1匹あたり+3成長ポイント。")
                 st.write(f"持っている全体の餌の塊：**{grand_bundle_stock}個**")
-                if st.button("🎁 所持している魚全員にあげる",
+                _gq = qty_picker("使う個数", grand_bundle_stock, "qty_feed_grand_bundle")
+                if st.button(f"🎁 所持している魚全員にあげる（×{_gq}）",
                              disabled=grand_bundle_stock == 0,
                              key="aqua_feed_grand_bundle", use_container_width=True):
-                    if st.session_state.aqua_food_inventory.get("grand_bundle", 0) > 0:
-                        st.session_state.aqua_food_inventory["grand_bundle"] -= 1
+                    _gq = min(_gq, st.session_state.aqua_food_inventory.get("grand_bundle", 0))
+                    if _gq > 0:
+                        st.session_state.aqua_food_inventory["grand_bundle"] -= _gq
                         for i in range(len(fish_list)):
-                            give_fish_food(i, "grand_bundle", play_sound=False)
+                            give_fish_food(i, "grand_bundle", _gq, play_sound=False)
                         play_aqua_feed_sound(delay=0)
                         sync_aqua_tank_history()
                         save_progress()
-                        st.success(f"🎉 所持している{len(fish_list)}匹全員に餌をあげました！")
+                        st.success(f"🎉 所持している{len(fish_list)}匹全員に餌を{_gq}個ずつあげました！")
                         st.rerun()
 
         # ===== 📖 魚図鑑（今までにGETした魚。名前・展示の設定もここ）=====
@@ -7364,12 +7692,14 @@ elif st.session_state.page in [
                     st.markdown(f"### {food['emoji']} {food['name']}")
                     st.write(f"{food['price']} 恐竜コイン ／ 経験値 +{food['exp']}")
                     st.caption(f"持っている数：{st.session_state.dino_food.get(food_key, 0)}個")
-                    if st.button("購入する", key=f"dino_buy_{food_key}", use_container_width=True):
-                        if st.session_state.dino_coins >= food["price"]:
-                            st.session_state.dino_coins -= food["price"]
-                            st.session_state.dino_food[food_key] = st.session_state.dino_food.get(food_key, 0) + 1
+                    _q = qty_picker("個数", st.session_state.dino_coins // max(1, food["price"]), f"qty_dino_buy_{food_key}")
+                    if st.button(f"購入する（×{_q}／🪙{food['price'] * _q}）", key=f"dino_buy_{food_key}", use_container_width=True):
+                        _total = food["price"] * _q
+                        if st.session_state.dino_coins >= _total:
+                            st.session_state.dino_coins -= _total
+                            st.session_state.dino_food[food_key] = st.session_state.dino_food.get(food_key, 0) + _q
                             save_progress()
-                            st.success(f"{food['emoji']} {food['name']}を買いました！")
+                            st.success(f"{food['emoji']} {food['name']}を{_q}個買いました！")
                             st.rerun()
                         else:
                             st.warning("恐竜コインが足りません！")
@@ -7379,21 +7709,23 @@ elif st.session_state.page in [
             st.write(f"**スペシャルダイス** — {DINO_SPECIAL_DICE_COST_COINS} 恐竜コイン または {DINO_SPECIAL_DICE_COST_POINTS} IPPOポイント ／ 1回だけ、1〜6から好きな目を選べます。")
             st.caption(f"所持数：{int(st.session_state.get('dino_special_dice', 0))}個　／　"
                        f"恐竜コイン：🪙 {st.session_state.dino_coins}　／　IPPOポイント：💎 {st.session_state.ippo_points}")
+            _sd_qty = qty_picker("個数", max(st.session_state.dino_coins // max(1, DINO_SPECIAL_DICE_COST_COINS),
+                                             st.session_state.ippo_points // max(1, DINO_SPECIAL_DICE_COST_POINTS)), "qty_dino_special_dice")
             _sd_coin, _sd_point = st.columns(2)
             _sd_method = None
             with _sd_coin:
-                if st.button(f"🌟 🪙{DINO_SPECIAL_DICE_COST_COINS}コインで購入", key="dino_buy_special_dice_coin", use_container_width=True,
-                             disabled=st.session_state.dino_coins < DINO_SPECIAL_DICE_COST_COINS):
+                if st.button(f"🌟 🪙{DINO_SPECIAL_DICE_COST_COINS * _sd_qty}コインで{_sd_qty}個購入", key="dino_buy_special_dice_coin", use_container_width=True,
+                             disabled=st.session_state.dino_coins < DINO_SPECIAL_DICE_COST_COINS * _sd_qty):
                     _sd_method = "coin"
             with _sd_point:
-                if st.button(f"🌟 💎{DINO_SPECIAL_DICE_COST_POINTS}ポイントで購入", key="dino_buy_special_dice_point", use_container_width=True,
-                             disabled=st.session_state.ippo_points < DINO_SPECIAL_DICE_COST_POINTS):
+                if st.button(f"🌟 💎{DINO_SPECIAL_DICE_COST_POINTS * _sd_qty}ポイントで{_sd_qty}個購入", key="dino_buy_special_dice_point", use_container_width=True,
+                             disabled=st.session_state.ippo_points < DINO_SPECIAL_DICE_COST_POINTS * _sd_qty):
                     _sd_method = "point"
             if _sd_method:
-                if pay_with(_sd_method, "dino_coins", DINO_SPECIAL_DICE_COST_COINS, DINO_SPECIAL_DICE_COST_POINTS):
-                    st.session_state.dino_special_dice = int(st.session_state.get("dino_special_dice", 0)) + 1
+                if pay_with(_sd_method, "dino_coins", DINO_SPECIAL_DICE_COST_COINS * _sd_qty, DINO_SPECIAL_DICE_COST_POINTS * _sd_qty):
+                    st.session_state.dino_special_dice = int(st.session_state.get("dino_special_dice", 0)) + _sd_qty
                     save_progress()
-                    st.success("スペシャルダイスを1個購入しました！レースで好きな目を選んで使えます。")
+                    st.success(f"スペシャルダイスを{_sd_qty}個購入しました！レースで好きな目を選んで使えます。")
                     st.rerun()
                 else:
                     st.warning("恐竜コイン（またはIPPOポイント）が足りません！")
@@ -7472,13 +7804,16 @@ elif st.session_state.page in [
                             st.markdown(f"### {food['emoji']} {food['name']}")
                             st.write(f"経験値 **+{food['exp']}**")
                             st.caption(f"持っている数：{stock}個")
-                            if st.button("あげる", key=f"dino_grow_feed_{food_key}", disabled=stock <= 0, use_container_width=True):
+                            _fq = qty_picker("あげる個数", stock, f"qty_dino_feed_{food_key}")
+                            if st.button(f"あげる（×{_fq}）", key=f"dino_grow_feed_{food_key}", disabled=stock <= 0, use_container_width=True):
+                                _fq = min(_fq, stock)
                                 old_level = dino_level(grow_target)
-                                st.session_state.dino_food[food_key] -= 1
-                                add_dino_message(f"{food['emoji']} {grow_name}は{food['name']}をもぐもぐ！ 経験値 +{food['exp']}")
+                                st.session_state.dino_food[food_key] -= _fq
+                                add_dino_message(f"{food['emoji']} {grow_name}は{food['name']}を{_fq}個もぐもぐ！ 経験値 +{food['exp'] * _fq}")
                                 queue_dino_sound("feed")
-                                add_dino_exp(grow_target, food["exp"])
-                                text = f"{food['emoji']} {grow_name}は{food['name']}をもぐもぐ！ 経験値 +{food['exp']}"
+                                for _ in range(_fq):
+                                    add_dino_exp(grow_target, food["exp"])
+                                text = f"{food['emoji']} {grow_name}は{food['name']}を{_fq}個もぐもぐ！ 経験値 +{food['exp'] * _fq}"
                                 if dino_level(grow_target) > old_level:
                                     text += f"　🎉 Lv.{dino_level(grow_target)} にレベルアップ！"
                                 st.session_state.dino_grow_result = text
@@ -7500,11 +7835,14 @@ elif st.session_state.page in [
                                 stock = st.session_state.get("dino_berries", {}).get(berry_key, 0)
                                 amount = 2 if berry_key.endswith("_plus") else 1
                                 st.caption(f"{berry['name']}　残り {stock}個")
-                                if st.button(f"{berry['emoji']} 食べる（+{amount}）", key=f"dino_grow_berry_{berry_key}",
+                                _bq = qty_picker("食べる個数", stock, f"qty_dino_berry_{berry_key}")
+                                if st.button(f"{berry['emoji']} 食べる（+{amount}）×{_bq}", key=f"dino_grow_berry_{berry_key}",
                                              disabled=stock <= 0, use_container_width=True):
-                                    eat_dino_berry(grow_target, berry_key)
+                                    _bq = min(_bq, stock)
+                                    for _ in range(_bq):
+                                        eat_dino_berry(grow_target, berry_key)
                                     st.session_state.dino_grow_result = (
-                                        f"{berry['emoji']} {grow_name}が{berry['name']}を食べた！ {berry['label']} +{amount}！")
+                                        f"{berry['emoji']} {grow_name}が{berry['name']}を{_bq}個食べた！ {berry['label']} +{amount * _bq}！")
                                     st.rerun()
 
             # --- 能力アップアイテム（ドリンクなど） ---
@@ -7521,16 +7859,24 @@ elif st.session_state.page in [
                             st.caption(f"{stat_label} +{item['amount']} ／ 経験値 +{item['exp']}")
                             st.caption(f"🎒 持っている数：{owned_count}個")
                         with item_right:
-                            if st.button(f"使う（{owned_count}個）", key=f"dino_grow_item_use_{item['id']}",
+                            _iq = qty_picker("使う個数", max(owned_count, st.session_state.dino_coins // max(1, item["price"])), f"qty_dino_item_{item['id']}")
+                            if st.button(f"使う（持っている{owned_count}個から×{_iq}）", key=f"dino_grow_item_use_{item['id']}",
                                          disabled=owned_count <= 0, use_container_width=True):
-                                st.session_state.setdefault("dino_stat_items", {})[item["id"]] = owned_count - 1
-                                st.session_state.dino_grow_result = use_dino_stat_item(grow_target, item)
+                                _n = min(_iq, owned_count)
+                                st.session_state.setdefault("dino_stat_items", {})[item["id"]] = owned_count - _n
+                                _text = ""
+                                for _ in range(_n):
+                                    _text = use_dino_stat_item(grow_target, item)
+                                st.session_state.dino_grow_result = _text + (f"　（{_n}個まとめて使ったよ！）" if _n > 1 else "")
                                 save_progress()
                                 st.rerun()
-                            if st.button(f"買って使う（🪙{item['price']}）", key=f"dino_grow_item_{item['id']}",
-                                         disabled=st.session_state.dino_coins < item["price"], use_container_width=True):
-                                st.session_state.dino_coins -= item["price"]
-                                st.session_state.dino_grow_result = use_dino_stat_item(grow_target, item)
+                            if st.button(f"買って使う（×{_iq}／🪙{item['price'] * _iq}）", key=f"dino_grow_item_{item['id']}",
+                                         disabled=st.session_state.dino_coins < item["price"] * _iq, use_container_width=True):
+                                st.session_state.dino_coins -= item["price"] * _iq
+                                _text = ""
+                                for _ in range(_iq):
+                                    _text = use_dino_stat_item(grow_target, item)
+                                st.session_state.dino_grow_result = _text + (f"　（{_iq}個まとめて使ったよ！）" if _iq > 1 else "")
                                 save_progress()
                                 st.rerun()
 
@@ -7559,21 +7905,26 @@ elif st.session_state.page in [
                             text += f"　🎉 Lv.{gacha_result['level_up']} にレベルアップ！"
                         st.info(text)
 
+            gacha_multi = st.session_state.pop("dino_gacha_multi", None)
+            if gacha_multi:
+                play_aqua_gacha_sound(max(r["stars"] for r in gacha_multi), delay=0)
+                if any(r["stars"] >= 4 and r["is_new"] for r in gacha_multi):
+                    st.balloons()
+                _rows = []
+                for r in gacha_multi:
+                    if r["is_new"]:
+                        _note = "🆕 仲間になったよ！"
+                    else:
+                        _note = f"（仲良しボーナス 経験値 +{r['dup_exp']}" + (f"　🎉 Lv.{r['level_up']}" if r.get("level_up") else "") + "）"
+                    _rows.append((r["stars"], f"{r['emoji']} {r['name']}　{_note}"))
+                render_multi_gacha_list(f"🎰 {len(gacha_multi)}連の結果", _rows)
+
             gacha_pool = dino_gacha_pool()
             if not gacha_pool:
                 st.info("🚧 ガチャの恐竜は準備中です！（dino.json に stars 付きの恐竜を入れると遊べます）")
             else:
-                _dgc, _dgp = st.columns(2)
-                with _dgc:
-                    if st.button(f"🪙 {DINO_GACHA_COST_COINS}コインで回す", type="primary", use_container_width=True,
-                                 disabled=st.session_state.dino_coins < DINO_GACHA_COST_COINS, key="dino_gacha_spin_coin"):
-                        if dino_gacha_spin("coin"):
-                            st.rerun()
-                with _dgp:
-                    if st.button(f"💎 {DINO_GACHA_COST_POINTS}ポイントで回す", type="primary", use_container_width=True,
-                                 disabled=st.session_state.ippo_points < DINO_GACHA_COST_POINTS, key="dino_gacha_spin_point"):
-                        if dino_gacha_spin("point"):
-                            st.rerun()
+                gacha_button_rows("dino_gacha", DINO_GACHA_COST_COINS, DINO_GACHA_COST_POINTS,
+                                  st.session_state.dino_coins, st.session_state.ippo_points, dino_gacha_spin)
                 if st.session_state.dino_coins < DINO_GACHA_COST_COINS and st.session_state.ippo_points < DINO_GACHA_COST_POINTS:
                     st.caption("恐竜コイン（レースで集まるよ）か、IPPOポイント（目標を達成してためよう）が貯まったら回せるよ🎰")
 

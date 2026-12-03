@@ -6179,55 +6179,127 @@ elif st.session_state.page in [
             if not eb_tasks_for_table or not eb_date_columns:
                 st.info("復習目標を登録すると、ここにエビングハウス表が表示されます。")
             else:
-                table_html = [
-                    "<div style='overflow-x:auto;max-width:100%;'>",
-                    "<table style='border-collapse:collapse;white-space:nowrap;width:max-content;min-width:100%;font-size:13px;'>",
-                    "<thead><tr>",
-                    "<th style='position:sticky;left:0;background:#eef3fb;padding:9px;border:1px solid #ccd4e0;z-index:2;text-align:left;'>目標名</th>"
+                # 表示範囲の選択値（編集中）と、実際に表示する確定値を分けて保持する。
+                # 「この範囲で表示」を押すまでは、表の表示範囲は変わらない。
+                eb_available_dates = [
+                    datetime.strptime(value, "%Y/%m/%d").date()
+                    for value in eb_date_columns
                 ]
-                for eb_date in eb_date_columns:
-                    label = datetime.strptime(eb_date, "%Y/%m/%d").strftime("%m/%d")
-                    table_html.append(
-                        f"<th style='background:#eef3fb;padding:9px;border:1px solid #ccd4e0;text-align:center;'>{label}</th>"
-                    )
-                table_html.append("</tr></thead><tbody>")
-                for eb_task in eb_tasks_for_table:
-                    table_html.append(
-                        "<tr><th style='position:sticky;left:0;background:#fff;padding:9px;border:1px solid #ccd4e0;text-align:left;max-width:220px;white-space:normal;'>"
-                        + html.escape(str(eb_task.get("title", "勉強タスク")))
-                        + "</th>"
-                    )
-                    task_schedule = eb_due_by_task.get(eb_task.get("id"), {})
-                    completed_keys = set(eb_task.get("completed_dates", []))
-                    for eb_date in eb_date_columns:
-                        completion_key = task_schedule.get(eb_date)
-                        if completion_key:
-                            cell = "✓" if completion_key in completed_keys else eb_date
-                        else:
-                            cell = "—"
-                        table_html.append(
-                            f"<td style='padding:9px;border:1px solid #ccd4e0;text-align:center;"
-                            f"color:{'#16803c' if cell == '✓' else '#334155'};font-weight:{'800' if cell == '✓' else '400'};'>"
-                            f"{html.escape(cell)}</td>"
-                        )
-                    table_html.append("</tr>")
-                table_html.append("</tbody><tfoot><tr>")
-                table_html.append(
-                    "<th style='position:sticky;left:0;background:#eef3fb;padding:9px;"
-                    "border:1px solid #ccd4e0;z-index:2;text-align:left;'>当日のタスク合計</th>"
+                eb_min_date, eb_max_date = min(eb_available_dates), max(eb_available_dates)
+
+                if "eb_table_range_start_input" not in st.session_state:
+                    st.session_state.eb_table_range_start_input = eb_min_date
+                if "eb_table_range_end_input" not in st.session_state:
+                    st.session_state.eb_table_range_end_input = eb_max_date
+
+                # 新しい復習日が追加・削除されても、入力値が有効範囲から外れないようにする。
+                st.session_state.eb_table_range_start_input = min(
+                    max(st.session_state.eb_table_range_start_input, eb_min_date), eb_max_date
                 )
-                for eb_date in eb_date_columns:
-                    daily_total = sum(
-                        1 for task_schedule in eb_due_by_task.values()
-                        if eb_date in task_schedule
+                st.session_state.eb_table_range_end_input = min(
+                    max(st.session_state.eb_table_range_end_input, eb_min_date), eb_max_date
+                )
+
+                if "eb_table_range_fixed" not in st.session_state:
+                    st.session_state.eb_table_range_fixed = (eb_min_date, eb_max_date)
+
+                st.markdown("#### 🔎 表示する期間を選択")
+                range_col1, range_col2 = st.columns(2)
+                with range_col1:
+                    st.date_input(
+                        "開始日",
+                        min_value=eb_min_date,
+                        max_value=eb_max_date,
+                        key="eb_table_range_start_input",
                     )
+                with range_col2:
+                    st.date_input(
+                        "終了日",
+                        min_value=eb_min_date,
+                        max_value=eb_max_date,
+                        key="eb_table_range_end_input",
+                    )
+
+                apply_col, all_col = st.columns(2)
+                with apply_col:
+                    if st.button("この範囲で表示", type="primary", use_container_width=True,
+                                 key="eb_table_apply_range"):
+                        selected_start = st.session_state.eb_table_range_start_input
+                        selected_end = st.session_state.eb_table_range_end_input
+                        if selected_start > selected_end:
+                            st.warning("開始日は終了日以前の日付にしてください。")
+                        else:
+                            st.session_state.eb_table_range_fixed = (selected_start, selected_end)
+                            st.rerun()
+                with all_col:
+                    if st.button("全期間を表示", use_container_width=True, key="eb_table_show_all"):
+                        st.session_state.eb_table_range_start_input = eb_min_date
+                        st.session_state.eb_table_range_end_input = eb_max_date
+                        st.session_state.eb_table_range_fixed = (eb_min_date, eb_max_date)
+                        st.rerun()
+
+                fixed_start, fixed_end = st.session_state.eb_table_range_fixed
+                eb_date_columns = [
+                    value for value in eb_date_columns
+                    if fixed_start <= datetime.strptime(value, "%Y/%m/%d").date() <= fixed_end
+                ]
+                st.caption(
+                    f"表示中：{fixed_start.strftime('%Y/%m/%d')} ～ {fixed_end.strftime('%Y/%m/%d')} "
+                    "（範囲を選び直して「この範囲で表示」を押すまで固定されます）"
+                )
+
+                if not eb_date_columns:
+                    st.info("選択した期間に復習予定日はありません。期間を選び直してください。")
+                else:
+                    table_html = [
+                        "<div style='overflow-x:auto;max-width:100%;'>",
+                        "<table style='border-collapse:collapse;white-space:nowrap;width:max-content;min-width:100%;font-size:13px;'>",
+                        "<thead><tr>",
+                        "<th style='position:sticky;left:0;background:#eef3fb;padding:9px;border:1px solid #ccd4e0;z-index:2;text-align:left;'>目標名</th>"
+                    ]
+                    for eb_date in eb_date_columns:
+                        label = datetime.strptime(eb_date, "%Y/%m/%d").strftime("%m/%d")
+                        table_html.append(
+                            f"<th style='background:#eef3fb;padding:9px;border:1px solid #ccd4e0;text-align:center;'>{label}</th>"
+                        )
+                    table_html.append("</tr></thead><tbody>")
+                    for eb_task in eb_tasks_for_table:
+                        table_html.append(
+                            "<tr><th style='position:sticky;left:0;background:#fff;padding:9px;border:1px solid #ccd4e0;text-align:left;max-width:220px;white-space:normal;'>"
+                            + html.escape(str(eb_task.get("title", "勉強タスク")))
+                            + "</th>"
+                        )
+                        task_schedule = eb_due_by_task.get(eb_task.get("id"), {})
+                        completed_keys = set(eb_task.get("completed_dates", []))
+                        for eb_date in eb_date_columns:
+                            completion_key = task_schedule.get(eb_date)
+                            if completion_key:
+                                cell = "✓" if completion_key in completed_keys else eb_date
+                            else:
+                                cell = "—"
+                            table_html.append(
+                                f"<td style='padding:9px;border:1px solid #ccd4e0;text-align:center;"
+                                f"color:{'#16803c' if cell == '✓' else '#334155'};font-weight:{'800' if cell == '✓' else '400'};'>"
+                                f"{html.escape(cell)}</td>"
+                            )
+                        table_html.append("</tr>")
+                    table_html.append("</tbody><tfoot><tr>")
                     table_html.append(
-                        "<td style='background:#f8fafc;padding:9px;border:1px solid #ccd4e0;"
-                        f"text-align:center;font-weight:800;'>{daily_total}件</td>"
+                        "<th style='position:sticky;left:0;background:#eef3fb;padding:9px;"
+                        "border:1px solid #ccd4e0;z-index:2;text-align:left;'>当日のタスク合計</th>"
                     )
-                table_html.append("</tr></tfoot></table></div>")
-                st.markdown("予定日は日付、完了した日は ✓ で表示します。最下段には、その日に予定されているタスク数を表示します。")
-                st.markdown("".join(table_html), unsafe_allow_html=True)
+                    for eb_date in eb_date_columns:
+                        daily_total = sum(
+                            1 for task_schedule in eb_due_by_task.values()
+                            if eb_date in task_schedule
+                        )
+                        table_html.append(
+                            "<td style='background:#f8fafc;padding:9px;border:1px solid #ccd4e0;"
+                            f"text-align:center;font-weight:800;'>{daily_total}件</td>"
+                        )
+                    table_html.append("</tr></tfoot></table></div>")
+                    st.markdown("予定日は日付、完了した日は ✓ で表示します。最下段には、その日に予定されているタスク数を表示します。")
+                    st.markdown("".join(table_html), unsafe_allow_html=True)
 
         if st.button("↩️ いつもの目標登録に戻る", key="back_from_ebbinghaus"):
             st.session_state.page = "target_page"

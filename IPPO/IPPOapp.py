@@ -6248,9 +6248,24 @@ elif st.session_state.page in [
                     "（範囲を選び直して「この範囲で表示」を押すまで固定されます）"
                 )
 
+                # 指定範囲に復習日が1つもない目標（行）を、チェックで隠せるようにする。
+                eb_hide_out_of_range = st.checkbox(
+                    "🙈 指定した期間に復習日がない目標を隠す",
+                    key="eb_table_hide_out_of_range",
+                )
+
                 if not eb_date_columns:
                     st.info("選択した期間に復習予定日はありません。期間を選び直してください。")
                 else:
+                    eb_visible_tasks = [
+                        eb_t for eb_t in eb_tasks_for_table
+                        if not eb_hide_out_of_range
+                        or any(d in eb_due_by_task.get(eb_t.get("id"), {}) for d in eb_date_columns)
+                    ]
+                    eb_hidden_count = len(eb_tasks_for_table) - len(eb_visible_tasks)
+                    if eb_hidden_count > 0:
+                        st.caption(f"🙈 範囲外の目標を {eb_hidden_count} 件隠しています。")
+
                     table_html = [
                         "<div style='overflow-x:auto;max-width:100%;'>",
                         "<table style='border-collapse:collapse;white-space:nowrap;width:max-content;min-width:100%;font-size:13px;'>",
@@ -6263,7 +6278,7 @@ elif st.session_state.page in [
                             f"<th style='background:#eef3fb;padding:9px;border:1px solid #ccd4e0;text-align:center;'>{label}</th>"
                         )
                     table_html.append("</tr></thead><tbody>")
-                    for eb_task in eb_tasks_for_table:
+                    for eb_task in eb_visible_tasks:
                         table_html.append(
                             "<tr><th style='position:sticky;left:0;background:#fff;padding:9px;border:1px solid #ccd4e0;text-align:left;max-width:220px;white-space:normal;'>"
                             + html.escape(str(eb_task.get("title", "勉強タスク")))
